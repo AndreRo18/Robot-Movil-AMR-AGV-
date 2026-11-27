@@ -10,7 +10,7 @@ Empaque → banda → Brazo clasificador → AMR (estación de inventario) → Z
 
 | Módulo | Qué hace | Estado |
 |---|---|---|
-| [**Centro de control**](centro-control/) | Inventario por lote y ubicación, alertas, historial, usuarios y API para los equipos | En desarrollo · v0.1 |
+| [**Centro de control**](centro-control/) | Inventario por lote y ubicación, alertas, historial, usuarios y API para los equipos | **En línea** · [centro-control-bodega.vercel.app](https://centro-control-bodega.vercel.app) |
 | Estación de monitoreo de inventarios | Lee y registra cada estiba al entrar (prioridad alta) | Pendiente |
 | Brazo clasificador | 4 grados de libertad, pinzas para canastas y ventosas para cajas livianas | Pendiente |
 | AMR de procesos | Plataforma baja que se mete bajo el carro, eleva la estiba y la lleva a su zona | Pendiente |

@@ -9,6 +9,17 @@ Backend de inventario y tablero web para la bodega donde operan el **AMR** (proc
 | Ingreso de personas | Auth0 (`@auth0/nextjs-auth0` v4) | Auth0 |
 | Ingreso de equipos | API keys propias (hash SHA-256) | Esta app |
 
+## Entornos
+
+| Servicio | Recurso |
+|---|---|
+| Producción | https://centro-control-bodega.vercel.app · estado: [`/api/v1/salud`](https://centro-control-bodega.vercel.app/api/v1/salud) |
+| Vercel | Proyecto `centro-control-bodega` (raíz `centro-control/`, región `iad1`); cada push a `main` despliega solo |
+| Neon | Proyecto `Centro Control Bodega` (AWS us-east-1, PostgreSQL 17, base `neondb`) |
+| Auth0 | Aplicación `Centro de Control Bodega` (Regular Web Application) en el tenant `dev-qk3egsfuac48s21x` |
+
+Las credenciales viven solo en las variables de entorno de Vercel (marcadas como sensibles); nunca en el repositorio.
+
 ---
 
 ## 1. Estructura del proyecto
