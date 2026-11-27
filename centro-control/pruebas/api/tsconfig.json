@@ -25,6 +25,9 @@
       ],
       "next/headers": [
         "./mocks/next-headers.ts"
+      ],
+      "nodemailer": [
+        "./mocks/nodemailer.ts"
       ]
     }
   }

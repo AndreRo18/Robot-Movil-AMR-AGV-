@@ -85,11 +85,13 @@ export function EditorMiembro({ id, rol, activo, esYo }: { id: number; rol: stri
   );
 }
 
+type Envio = { enviado: true } | { enviado: false; motivo: string };
+
 export function FormInvitacion({ empresa, invita }: { empresa: string; invita: string }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
-  const [creada, setCreada] = useState<{ email: string; rol: string; enlace: string }>();
+  const [creada, setCreada] = useState<{ email: string; rol: string; enlace: string; correo: Envio }>();
 
   return (
     <div className="pila" style={{ gap: 12 }}>
@@ -101,7 +103,7 @@ export function FormInvitacion({ empresa, invita }: { empresa: string; invita: s
           setOcupado(true);
           setError(undefined);
           try {
-            const r = await api<{ email: string; rol: string; enlace: string }>("POST", "/api/v1/invitaciones", datosFormulario(form));
+            const r = await api<{ email: string; rol: string; enlace: string; correo: Envio }>("POST", "/api/v1/invitaciones", datosFormulario(form));
             setCreada(r);
             form.reset();
             router.refresh();
@@ -123,30 +125,63 @@ export function FormInvitacion({ empresa, invita }: { empresa: string; invita: s
           </select>
         </label>
         <div className="formulario-acciones">
-          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="correo" /> {ocupado ? "Creando…" : "Crear invitación"}</button>
-          <span className="campo-ayuda">La persona entra con ese mismo correo (verificado) y queda agregada sola.</span>
+          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="correo" /> {ocupado ? "Enviando…" : "Enviar invitación"}</button>
+          <span className="campo-ayuda">Le llega un correo con el enlace. Al entrar con ese mismo correo (verificado) queda agregada sola.</span>
           {error && <span className="campo-error">{error}</span>}
         </div>
       </form>
-      {creada && (
+      {creada && (creada.correo.enviado ? (
         <div className="aviso" data-tono="correcto" role="status">
-          <div style={{ marginBottom: 8 }}>Invitación lista para <strong>{creada.email}</strong>. Envíala por correo o comparte el enlace:</div>
+          <div style={{ marginBottom: 8 }}>
+            Correo de invitación enviado a <strong>{creada.email}</strong>. Si no lo ve, que revise <em>Spam</em> o <em>Promociones</em>; también puedes compartir el enlace:
+          </div>
+          <BotonCopiar texto={creada.enlace} />
+        </div>
+      ) : (
+        <div className="aviso" data-tono="advertencia" role="status">
+          <div style={{ marginBottom: 8 }}>
+            La invitación para <strong>{creada.email}</strong> quedó creada, pero el correo no se envió: {creada.correo.motivo}.
+            Comparte el enlace por otro medio (WhatsApp, chat o tu correo):
+          </div>
           <div className="fila">
-            <a className="boton" href={enlaceCorreo({ ...creada, empresa, invita })}><Icono nombre="correo" /> Enviar por correo</a>
             <BotonCopiar texto={creada.enlace} />
+            <a className="boton" data-variante="secundario" href={enlaceCorreo({ ...creada, empresa, invita })}><Icono nombre="correo" /> Abrir mi programa de correo</a>
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }
 
-export function AccionesInvitacion({ id, email, rol, enlace, empresa, invita }: { id: number; email: string; rol: string; enlace: string; empresa: string; invita: string }) {
+export function AccionesInvitacion({ id, email, rol, enlace, empresa, invita, correoActivo }: { id: number; email: string; rol: string; enlace: string; empresa: string; invita: string; correoActivo: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
+  const [estado, setEstado] = useState<"listo" | "enviando" | "enviado">("listo");
   return (
     <span className="fila">
-      <a className="boton" data-variante="secundario" href={enlaceCorreo({ email, rol, enlace, empresa, invita })} title="Abrir correo"><Icono nombre="correo" /> Reenviar</a>
+      {correoActivo ? (
+        <button
+          className="boton"
+          data-variante="secundario"
+          disabled={estado === "enviando"}
+          onClick={async () => {
+            setEstado("enviando");
+            setError(undefined);
+            try {
+              const r = await api<{ correo: Envio }>("POST", `/api/v1/invitaciones/${id}/reenviar`);
+              if (r.correo.enviado) setEstado("enviado");
+              else { setEstado("listo"); setError(r.correo.motivo); }
+            } catch (e) {
+              setEstado("listo");
+              setError(mensajeDe(e));
+            }
+          }}
+        >
+          <Icono nombre={estado === "enviado" ? "check" : "correo"} /> {estado === "enviando" ? "Enviando…" : estado === "enviado" ? "Reenviado" : "Reenviar"}
+        </button>
+      ) : (
+        <a className="boton" data-variante="secundario" href={enlaceCorreo({ email, rol, enlace, empresa, invita })} title="Abrir correo"><Icono nombre="correo" /> Reenviar</a>
+      )}
       <BotonCopiar texto={enlace} etiqueta="Enlace" />
       <button
         className="boton"
@@ -289,7 +324,7 @@ export function FormEmpresa({ invita }: { invita: string }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
-  const [creada, setCreada] = useState<{ nombre: string; email?: string; enlace: string | null }>();
+  const [creada, setCreada] = useState<{ nombre: string; email?: string; enlace: string | null; correo: Envio | null }>();
 
   return (
     <div className="pila" style={{ gap: 12 }}>
@@ -302,10 +337,10 @@ export function FormEmpresa({ invita }: { invita: string }) {
           setOcupado(true);
           setError(undefined);
           try {
-            const r = await api<{ enlace_invitacion: string | null }>("POST", "/api/v1/empresas", {
+            const r = await api<{ enlace_invitacion: string | null; correo: Envio | null }>("POST", "/api/v1/empresas", {
               ...d, bodega_estandar: (form.elements.namedItem("bodega_estandar") as HTMLInputElement).checked,
             });
-            setCreada({ nombre: d.nombre, email: d.email_admin, enlace: r.enlace_invitacion });
+            setCreada({ nombre: d.nombre, email: d.email_admin, enlace: r.enlace_invitacion, correo: r.correo });
             form.reset();
             router.refresh();
           } catch (e) {
@@ -334,8 +369,12 @@ export function FormEmpresa({ invita }: { invita: string }) {
       </form>
       {creada && (
         <div className="aviso" data-tono="correcto" role="status">
-          <div style={{ marginBottom: creada.enlace ? 8 : 0 }}>Empresa <strong>{creada.nombre}</strong> creada.</div>
-          {creada.enlace && creada.email && (
+          <div style={{ marginBottom: creada.enlace ? 8 : 0 }}>
+            Empresa <strong>{creada.nombre}</strong> creada.
+            {creada.correo?.enviado && <> Invitación enviada por correo a <strong>{creada.email}</strong>.</>}
+            {creada.correo && !creada.correo.enviado && <> La invitación no se pudo enviar por correo ({creada.correo.motivo}); comparte el enlace.</>}
+          </div>
+          {creada.enlace && creada.email && !creada.correo?.enviado && (
             <div className="fila">
               <a className="boton" href={enlaceCorreo({ email: creada.email, empresa: creada.nombre, rol: "admin", enlace: creada.enlace, invita })}>
                 <Icono nombre="correo" /> Enviar invitación al administrador
@@ -365,5 +404,44 @@ export function EstadoEmpresa({ id, activa }: { id: number; activa: boolean }) {
       </button>
       {error && <span className="campo-error">{error}</span>}
     </span>
+  );
+}
+
+// --- Estado del envío de correos -------------------------------------------------------------
+export function PruebaCorreo({ activo, remitente }: { activo: boolean; remitente: string | null }) {
+  const [estado, setEstado] = useState<"listo" | "enviando">("listo");
+  const [aviso, setAviso] = useState<{ tono: string; texto: string }>();
+  return (
+    <div className="pila" style={{ gap: 12 }}>
+      <div className="fila">
+        {activo
+          ? <span className="insignia" data-tono="correcto">Activo · se envía desde {remitente}</span>
+          : <span className="insignia" data-tono="advertencia">No configurado · las invitaciones se comparten con el enlace</span>}
+        {activo && (
+          <button
+            className="boton"
+            data-variante="secundario"
+            disabled={estado === "enviando"}
+            onClick={async () => {
+              setEstado("enviando");
+              setAviso(undefined);
+              try {
+                const r = await api<{ para: string; correo: Envio }>("POST", "/api/v1/correo/prueba");
+                setAviso(r.correo.enviado
+                  ? { tono: "correcto", texto: `Correo de prueba enviado a ${r.para}. Revisa tu bandeja (y Spam).` }
+                  : { tono: "critico", texto: r.correo.motivo });
+              } catch (e) {
+                setAviso({ tono: "critico", texto: mensajeDe(e) });
+              } finally {
+                setEstado("listo");
+              }
+            }}
+          >
+            <Icono nombre="correo" /> {estado === "enviando" ? "Enviando…" : "Enviarme un correo de prueba"}
+          </button>
+        )}
+      </div>
+      {aviso && <div className="aviso" data-tono={aviso.tono} role="status">{aviso.texto}</div>}
+    </div>
   );
 }

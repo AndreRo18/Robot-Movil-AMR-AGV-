@@ -5,7 +5,8 @@ import { usuarioDePagina } from "@/lib/pagina";
 import { DESCRIPCION_ROL, NOMBRE_ROL, ROLES } from "@/lib/permisos";
 import { fechaHora, hace } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso, Vacio } from "@/components/ui";
-import { AccionesInvitacion, EditorMiembro, FormInvitacion } from "@/components/Administracion";
+import { AccionesInvitacion, EditorMiembro, FormInvitacion, PruebaCorreo } from "@/components/Administracion";
+import { correoConfigurado } from "@/lib/correo";
 
 export const metadata: Metadata = { title: "Equipo e invitaciones" };
 
@@ -18,6 +19,7 @@ export default async function Equipo() {
   const h = await headers();
   const origen = process.env.APP_BASE_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const pendientes = invitaciones.filter((i) => i.estado === "PENDIENTE");
+  const correoActivo = correoConfigurado();
 
   return (
     <>
@@ -27,7 +29,7 @@ export default async function Equipo() {
         descripcion="Invita a cada persona con su correo y el rol que necesita. Al ingresar con ese correo verificado queda agregada a esta empresa sin más pasos."
       />
       <div className="pila">
-        <Panel titulo="Invitar a alguien" icono="correo">
+        <Panel titulo="Invitar a alguien" icono="correo" extra={<PruebaCorreo activo={correoActivo} remitente={process.env.SMTP_USUARIO ?? null} />}>
           <FormInvitacion empresa={yo.empresa.nombre} invita={yo.nombre} />
         </Panel>
 
@@ -48,7 +50,7 @@ export default async function Equipo() {
                       <td className="secundario">{i.estado === "PENDIENTE" ? fechaHora(i.expira) : "—"}</td>
                       <td>
                         {i.estado === "PENDIENTE" && (
-                          <AccionesInvitacion id={i.id} email={i.email} rol={i.rol} enlace={`${origen}/invitacion/${i.token}`} empresa={yo.empresa.nombre} invita={yo.nombre} />
+                          <AccionesInvitacion id={i.id} email={i.email} rol={i.rol} enlace={`${origen}/invitacion/${i.token}`} empresa={yo.empresa.nombre} invita={yo.nombre} correoActivo={correoActivo} />
                         )}
                       </td>
                     </tr>

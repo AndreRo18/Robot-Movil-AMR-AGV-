@@ -99,6 +99,10 @@ export async function invitar(empresa: number, d: { email: string; rol: RolUsuar
   return (await unaFila<Invitacion>(`${SELECT_INVITACION} WHERE i.id = $1`, [fila!.id]))!;
 }
 
+export async function obtenerInvitacion(empresa: number, id: number) {
+  return unaFila<Invitacion>(`${SELECT_INVITACION} WHERE i.empresa_id = $1 AND i.id = $2`, [empresa, id]);
+}
+
 export async function revocarInvitacion(empresa: number, id: number, quien: number) {
   const fila = await unaFila<{ id: number }>(
     `UPDATE invitaciones SET revocada = now()

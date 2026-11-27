@@ -26,7 +26,7 @@ Las credenciales viven solo en las variables de entorno de Vercel, marcadas como
 
 **Varias empresas.** El administrador de la plataforma (correos en `ADMIN_EMAILS`) crea cada empresa cliente en *Administración › Empresas*. Opcionalmente le arma la bodega estándar (recepción, congelados, refrigerados, secos, puesto de caducados y 4 muelles) e invita a su primer administrador. Quien pertenece a varias empresas las cambia desde el selector de la barra lateral. Ninguna empresa ve los datos de otra.
 
-**Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app genera un enlace y abre el correo ya redactado (o permite copiar el enlace). Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
+**Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app **envía el correo de invitación desde Gmail** con un botón para aceptar; también se puede reenviar o copiar el enlace. Si el envío no está configurado o falla, la pantalla lo indica y ofrece el enlace para compartirlo a mano. Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
 
 **Vencimientos** (días que faltan para vencer; configurable por empresa en *Ajustes de vencimiento*):
 
@@ -107,6 +107,8 @@ npm run dev                     # http://localhost:3000
 
 En producción usa `npm run db:migrar`: aplica solo las migraciones pendientes y las registra en `_migraciones`.
 
+**Correo de invitaciones (Gmail).** Activa la verificación en 2 pasos en la cuenta de Google que enviará los correos y crea una *contraseña de aplicación* (Cuenta de Google › Seguridad › Contraseñas de aplicaciones). Luego define `SMTP_USUARIO` (el Gmail) y `SMTP_CLAVE` (la contraseña de 16 letras) en Vercel y vuelve a desplegar. En *Equipo e invitaciones* aparece el estado y el botón **Enviarme un correo de prueba**. Gmail permite unos 500 envíos al día.
+
 ## 6. Pruebas
 
 ```bash
@@ -114,7 +116,7 @@ npm run db:pruebas              # 16 pruebas de reglas de negocio (no dejan camb
 
 createdb cc_pruebas
 for f in db/migrations/*.sql db/seed/demo.sql; do psql cc_pruebas -f "$f"; done
-PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 38 pruebas de API
+PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 42 pruebas de API
 ```
 
 GitHub Actions corre ambas en cada cambio de `centro-control/`.
@@ -133,7 +135,7 @@ Referencia completa: [`docs/api.md`](docs/api.md).
 
 ## 8. Próximos pasos sugeridos
 
-- Envío automático de invitaciones desde un servicio de correo (por ejemplo Resend). Hoy el correo se abre redactado en el programa de quien invita.
+- Pasar el envío de correos a un dominio propio (por ejemplo con Resend) cuando la empresa lo tenga.
 - Lecturas de temperatura por zona.
 - Tablero en tiempo real.
 - Órdenes de despacho con tareas para el AGV y el AMR.

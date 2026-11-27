@@ -19,6 +19,8 @@ import * as trasladar from "@/app/api/v1/caducados/trasladar/route";
 import * as configuracion from "@/app/api/v1/configuracion/route";
 import * as ubic from "@/app/api/v1/ubicaciones/route";
 import * as salud from "@/app/api/v1/salud/route";
+import * as reenviar from "@/app/api/v1/invitaciones/[id]/reenviar/route";
+import * as pruebaCorreo from "@/app/api/v1/correo/prueba/route";
 
 const B = "http://x/api/v1";
 const g = globalThis as any;
@@ -78,6 +80,20 @@ const frigo = r.json.data.id;
 como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);
 r = await llamar(invitaciones.POST, "POST", "/invitaciones", { cuerpo: { email: "Ana@Bodega.co", rol: "operador" } });
 espera("admin invita un correo a su empresa", r.estado === 201 && r.json.data.email === "ana@bodega.co" && r.json.data.enlace.includes(r.json.data.token), r);
+espera("sin SMTP configurado la invitación se crea y avisa que no se envió", r.json.data.correo?.enviado === false, r.json.data.correo);
+
+process.env.SMTP_USUARIO = "centro.control@gmail.com";
+process.env.SMTP_CLAVE = "abcd efgh ijkl mnop";
+r = await llamar(invitaciones.POST, "POST", "/invitaciones", { cuerpo: { email: "laura@bodega.co", rol: "supervisor" } });
+const correo = g.__correos?.at(-1);
+espera("con SMTP la invitación sale por correo con el enlace", r.json.data.correo?.enviado === true && correo?.to === "laura@bodega.co" && correo.html.includes(r.json.data.token) && correo.subject.includes("Avícola Demo"), { correo: r.json.data.correo, to: correo?.to });
+r = await llamar(reenviar.POST, "POST", `/invitaciones/${r.json.data.id}/reenviar`, { params: { id: String(r.json.data.id) } });
+espera("reenviar invitación pendiente", r.estado === 200 && r.json.data.correo.enviado === true && g.__correos.length === 2, r);
+g.__smtpFalla = true;
+r = await llamar(pruebaCorreo.POST, "POST", "/correo/prueba");
+espera("credenciales de Gmail malas → motivo claro", r.json.data.correo.enviado === false && /contraseña de aplicación/.test(r.json.data.correo.motivo), r.json.data);
+g.__smtpFalla = false;
+
 r = await llamar(invitaciones.POST, "POST", "/invitaciones", { cuerpo: { email: "no-es-correo", rol: "operador" } });
 espera("correo inválido → 422", r.estado === 422, r);
 

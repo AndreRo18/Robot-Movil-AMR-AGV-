@@ -2,6 +2,7 @@ import { leerJson, ok, ruta } from "@/lib/api";
 import { exigirActor, exigirSuperadmin } from "@/lib/sesion";
 import { crearEmpresa, listarEmpresas } from "@/lib/repos/empresas";
 import { empresaNueva } from "@/lib/validacion";
+import { enviarInvitacion } from "@/lib/correo";
 
 /** Superadmin: todas las empresas con métricas. Resto: las empresas a las que pertenece. */
 export const GET = ruta(async (req) => {
@@ -16,8 +17,12 @@ export const POST = ruta(async (req) => {
   const datos = empresaNueva.parse(await leerJson(req));
   const creada = await crearEmpresa(datos, actor.id);
   const origen = process.env.APP_BASE_URL || new URL(req.url).origin;
-  return ok(
-    { ...creada, enlace_invitacion: creada.invitacion ? `${origen}/invitacion/${creada.invitacion.token}` : null },
-    { estado: 201 },
-  );
+  const enlace = creada.invitacion ? `${origen}/invitacion/${creada.invitacion.token}` : null;
+  const correo = creada.invitacion && enlace
+    ? await enviarInvitacion({
+        email: creada.invitacion.email, empresa: datos.nombre, rol: creada.invitacion.rol,
+        enlace, invita: actor.nombre, expira: creada.invitacion.expira,
+      })
+    : null;
+  return ok({ ...creada, enlace_invitacion: enlace, correo }, { estado: 201 });
 });

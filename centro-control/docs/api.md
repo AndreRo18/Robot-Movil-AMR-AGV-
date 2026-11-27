@@ -110,7 +110,9 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | GET | `/miembros` | `usuarios:gestionar` | Personas de la empresa |
 | PATCH | `/miembros/{id}` | `usuarios:gestionar` | Rol o retiro (`activo`) |
 | GET | `/invitaciones` | `usuarios:gestionar` | Invitaciones con su estado |
-| POST | `/invitaciones` | `usuarios:gestionar` | Invita `{email, rol}`; devuelve `enlace` |
+| POST | `/invitaciones` | `usuarios:gestionar` | Invita `{email, rol}` y envía el correo; devuelve `enlace` y `correo: {enviado, motivo?}` |
+| POST | `/invitaciones/{id}/reenviar` | `usuarios:gestionar` | Vuelve a enviar el correo de una invitación pendiente |
+| POST | `/correo/prueba` | `usuarios:gestionar` | Envía un correo de prueba a quien lo pide |
 | DELETE | `/invitaciones/{id}` | `usuarios:gestionar` | Revoca una invitación pendiente |
 | PUT | `/configuracion` | `configuracion:gestionar` | Cambia los umbrales de vencimiento de la empresa |
 | GET | `/empresas` | autenticado | Plataforma: todas con métricas; resto: las propias |
