@@ -7,5 +7,5 @@ import { ubicacionEdicion } from "@/lib/validacion";
 export const PATCH = ruta<{ id: string }>(async (req, { id }) => {
   const actor = exigirUsuario(await exigirPermiso(req, "ubicaciones:gestionar"));
   const cambios = ubicacionEdicion.parse(await leerJson(req));
-  return ok(await editarUbicacion(idNumerico(id), cambios, actor.id));
+  return ok(await editarUbicacion(actor.empresa.id, idNumerico(id), cambios, actor.id));
 });

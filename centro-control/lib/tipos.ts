@@ -1,8 +1,9 @@
 // Tipos de las filas que devuelven las vistas y tablas.
 
 export type ClaseTemperatura = "CONGELADO" | "REFRIGERADO" | "SECO";
-export type TipoZona = ClaseTemperatura | "PROCESO" | "DESPACHO";
+export type TipoZona = ClaseTemperatura | "PROCESO" | "DESPACHO" | "CADUCADOS";
 export type EstadoStock = "OK" | "BAJO" | "AGOTADO" | "SOBRESTOCK";
+export type EstadoLote = "VIGENTE" | "FEFO" | "CADUCADO";
 export type Severidad = "CRITICA" | "ADVERTENCIA" | "INFO";
 export type TipoMovimiento = "ENTRADA" | "SALIDA" | "TRASLADO" | "AJUSTE";
 
@@ -16,6 +17,8 @@ export type StockProducto = {
   stock_minimo: number;
   stock_maximo: number | null;
   cantidad: number;
+  cantidad_caducada: number;
+  cantidad_fefo: number;
   peso_kg: number;
   estibas: number;
   ubicaciones: number;
@@ -34,6 +37,8 @@ export type Existencia = {
   lote: string;
   fecha_vencimiento: string;
   dias_para_vencer: number;
+  estado_lote: EstadoLote;
+  en_caducados: boolean;
   ubicacion_id: number;
   ubicacion: string;
   rack: number | null;
@@ -47,7 +52,8 @@ export type Existencia = {
   cantidad: number;
   peso_kg: number;
   fecha_ingreso: string;
-  orden_despacho: number;
+  /** null para lotes caducados: no se despachan */
+  orden_despacho: number | null;
 };
 
 export type OcupacionZona = {
@@ -68,7 +74,7 @@ export type OcupacionZona = {
 export type Alerta = {
   id: string;
   severidad: Severidad;
-  tipo: "AGOTADO" | "STOCK_BAJO" | "SOBRESTOCK" | "POR_VENCER" | "VENCIDO" | "ZONA_INCOMPATIBLE";
+  tipo: "AGOTADO" | "STOCK_BAJO" | "SOBRESTOCK" | "POR_VENCER" | "FEFO" | "CADUCADO" | "ZONA_INCOMPATIBLE";
   titulo: string;
   detalle: string;
   sku: string;
@@ -108,4 +114,5 @@ export type CeldaMapa = {
   cantidad: number;
   contenido: string | null;
   vence_pronto: boolean;
+  caducado: boolean;
 };

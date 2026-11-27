@@ -5,8 +5,8 @@ import { mapaZona } from "@/lib/repos/inventario";
 
 /** Celdas de la zona (rack × nivel × posición) con su ocupación. */
 export const GET = ruta<{ codigo: string }>(async (req, { codigo }) => {
-  await exigirPermiso(req, "inventario:leer");
-  const celdas = await mapaZona(codigo);
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const celdas = await mapaZona(empresa.id, codigo);
   if (!celdas.length) throw noEncontrado(`La zona ${codigo}`);
   return ok(celdas);
 });

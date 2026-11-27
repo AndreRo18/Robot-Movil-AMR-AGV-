@@ -5,7 +5,7 @@ import { filtrosStock } from "@/lib/validacion";
 
 /** Stock consolidado por producto, con estado frente a mínimo y máximo. */
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  const filas = await stockPorProducto(filtrosStock.parse(parametros(req)));
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const filas = await stockPorProducto(empresa.id, filtrosStock.parse(parametros(req)));
   return ok(filas, { meta: { total: filas.length } });
 });

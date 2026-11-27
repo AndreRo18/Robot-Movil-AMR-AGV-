@@ -7,8 +7,8 @@ import { filtrosMovimientos, movimientoNuevo } from "@/lib/validacion";
 
 /** Historial paginado: ?pagina=1&por_pagina=50&tipo=&sku=&ubicacion=&dispositivo=&desde=&hasta= */
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  const { filas, meta } = await listar(filtrosMovimientos.parse(parametros(req)));
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const { filas, meta } = await listar({ ...filtrosMovimientos.parse(parametros(req)), empresa: empresa.id });
   return ok(filas, { meta });
 });
 

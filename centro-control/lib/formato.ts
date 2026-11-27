@@ -49,12 +49,14 @@ export const ETIQUETA = {
   clase: { CONGELADO: "Congelado", REFRIGERADO: "Refrigerado", SECO: "Seco" } as Record<string, string>,
   zonaTipo: {
     CONGELADO: "Congelado", REFRIGERADO: "Refrigerado", SECO: "Seco", PROCESO: "Proceso", DESPACHO: "Despacho",
+    CADUCADOS: "Caducados",
   } as Record<string, string>,
+  lote: { VIGENTE: "Vigente", FEFO: "FEFO · despachar primero", CADUCADO: "Caducado" } as Record<string, string>,
   estado: { OK: "En rango", BAJO: "Bajo mínimo", AGOTADO: "Agotado", SOBRESTOCK: "Sobre máximo" } as Record<string, string>,
   severidad: { CRITICA: "Crítica", ADVERTENCIA: "Advertencia", INFO: "Informativa" } as Record<string, string>,
   alerta: {
     AGOTADO: "Agotado", STOCK_BAJO: "Bajo mínimo", SOBRESTOCK: "Sobre máximo", POR_VENCER: "Por vencer",
-    VENCIDO: "Vencido", ZONA_INCOMPATIBLE: "Cadena de frío",
+    FEFO: "FEFO", CADUCADO: "Caducado", ZONA_INCOMPATIBLE: "Cadena de frío",
   } as Record<string, string>,
   movimiento: { ENTRADA: "Entrada", SALIDA: "Salida", TRASLADO: "Traslado", AJUSTE: "Ajuste" } as Record<string, string>,
   unidad: { CANASTILLA: "canastillas", CAJA: "cajas", UNIDAD: "unidades", KG: "kg" } as Record<string, string>,
@@ -66,4 +68,8 @@ export const TONO_ESTADO: Record<string, string> = {
 };
 export const TONO_SEVERIDAD: Record<string, string> = {
   CRITICA: "critico", ADVERTENCIA: "advertencia", INFO: "info",
+};
+
+export const TONO_LOTE: Record<string, string | undefined> = {
+  VIGENTE: "correcto", FEFO: "advertencia", CADUCADO: "critico",
 };

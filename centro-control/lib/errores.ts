@@ -29,6 +29,8 @@ const ESTADO_POR_CODIGO: Record<string, number> = {
   LOTE_NO_EXISTE: 404,
   UBICACION_NO_EXISTE: 404,
   HISTORIAL_INMUTABLE: 409,
+  LOTE_CADUCADO: 409,
+  CADUCADOS_LLENO: 409,
 };
 
 /** Convierte errores de PostgreSQL en ErrorApi cuando se reconocen. */

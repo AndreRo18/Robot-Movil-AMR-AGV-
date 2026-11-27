@@ -4,13 +4,13 @@ import { crearProducto, listarProductos } from "@/lib/repos/catalogo";
 import { productoNuevo } from "@/lib/validacion";
 
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  const filas = await listarProductos(parametros(req).inactivos === "true");
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const filas = await listarProductos(empresa.id, parametros(req).inactivos === "true");
   return ok(filas, { meta: { total: filas.length } });
 });
 
 export const POST = ruta(async (req) => {
   const actor = exigirUsuario(await exigirPermiso(req, "catalogo:gestionar"));
   const datos = productoNuevo.parse(await leerJson(req));
-  return ok(await crearProducto(datos, actor.id), { estado: 201 });
+  return ok(await crearProducto(actor.empresa.id, datos, actor.id), { estado: 201 });
 });

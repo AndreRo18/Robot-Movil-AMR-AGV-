@@ -3,6 +3,6 @@ import { exigirPermiso } from "@/lib/sesion";
 import { listarCategorias } from "@/lib/repos/catalogo";
 
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  return ok(await listarCategorias());
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  return ok(await listarCategorias(empresa.id));
 });

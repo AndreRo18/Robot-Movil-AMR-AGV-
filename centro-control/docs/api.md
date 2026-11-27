@@ -11,6 +11,8 @@ Base: `https://TU-APP.vercel.app/api/v1`
 
 Si se envía la cabecera `Authorization`, la cookie se ignora.
 
+**Empresa activa.** Todo dato pertenece a una empresa. Un equipo opera siempre en la empresa de su clave. Una persona opera en la empresa elegida con `POST /sesion/empresa` (se guarda en cookie); si no ha elegido, usa la última empresa usada o la primera a la que pertenece. Si la cuenta aún no pertenece a ninguna empresa, la API responde `403 SIN_EMPRESA`.
+
 ## Formato de respuesta
 
 ```jsonc
@@ -25,9 +27,9 @@ Si se envía la cabecera `Authorization`, la cookie se ignora.
 |---|---|
 | 400 | `JSON_INVALIDO`, `ID_INVALIDO` |
 | 401 | `NO_AUTENTICADO` |
-| 403 | `SIN_PERMISO`, `SOLO_USUARIOS` |
+| 403 | `SIN_PERMISO`, `SOLO_USUARIOS`, `SOLO_PLATAFORMA`, `SIN_EMPRESA`, `SIN_ACCESO_EMPRESA` |
 | 404 | `NO_ENCONTRADO`, `LOTE_NO_EXISTE`, `UBICACION_NO_EXISTE` |
-| 409 | `STOCK_INSUFICIENTE`, `UBICACION_LLENA`, `UBICACION_INACTIVA`, `DUPLICADO`, `ULTIMO_ADMIN`, `AUTO_DEGRADACION` |
+| 409 | `STOCK_INSUFICIENTE`, `UBICACION_LLENA`, `UBICACION_INACTIVA`, `LOTE_CADUCADO`, `CADUCADOS_LLENO`, `DUPLICADO`, `YA_ES_MIEMBRO`, `ULTIMO_ADMIN`, `AUTO_DEGRADACION` |
 | 422 | `VALIDACION` (con `detalles: [{campo, mensaje}]`), `ZONA_INCOMPATIBLE`, `DATOS_INVALIDOS`, `CANTIDAD_INVALIDA` |
 
 Los códigos son estables: los equipos deben decidir por `codigo`, no por el texto.
@@ -39,7 +41,8 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | GET | `/salud` | público | Estado de la app y la base de datos |
-| GET | `/yo` | cualquiera autenticado | Quién soy, rol y permisos |
+| GET | `/yo` | cualquiera autenticado | Quién soy, empresa activa, rol y permisos |
+| POST | `/sesion/empresa` | persona | Cambia la empresa activa (`{empresa_id}`) |
 
 ### Inventario (lectura)
 
@@ -47,8 +50,10 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 |---|---|---|---|
 | GET | `/resumen` | — | Indicadores del tablero + ocupación por zona |
 | GET | `/stock` | `q`, `clase` (CONGELADO·REFRIGERADO·SECO), `estado` (OK·BAJO·AGOTADO·SOBRESTOCK) | Stock consolidado por producto |
-| GET | `/existencias` | `sku`, `zona`, `ubicacion`, `lote` | Detalle por estiba en orden de despacho |
-| GET | `/despacho/sugerencia` | `sku`, `cantidad` | Qué estibas recoger (FIFO → FEFO), sin lotes vencidos |
+| GET | `/existencias` | `sku`, `zona`, `ubicacion`, `lote`, `estado` (VIGENTE·FEFO·CADUCADO) | Detalle por estiba con `estado_lote` y `orden_despacho` |
+| GET | `/despacho/sugerencia` | `sku`, `cantidad` | Qué estibas recoger: FEFO (≤ 30 días) primero, luego FIFO; nunca caducados |
+| GET | `/caducados` | — | Caducados `pendientes` (fuera del puesto) y `en_puesto` |
+| GET | `/configuracion` | — | Umbrales de la empresa: alerta (90), FEFO (30), caducado (7) |
 | GET | `/alertas` | `severidad` (CRITICA·ADVERTENCIA·INFO), `tipo` | Alertas en vivo |
 | GET | `/zonas` | — | Zonas con ocupación |
 | GET | `/zonas/{codigo}/mapa` | — | Celdas rack × nivel × posición |
@@ -66,6 +71,7 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 |---|---|---|---|
 | POST | `/movimientos` | `movimientos:registrar` (AJUSTE: `movimientos:ajustar`) | Registra un movimiento |
 | POST | `/lotes` | `movimientos:registrar` | Registra un lote de producción |
+| POST | `/caducados/trasladar` | `movimientos:registrar` | Registra el traslado de todos los caducados pendientes al puesto de caducados |
 
 **Cuerpo de `POST /movimientos`**
 
@@ -101,10 +107,19 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, mínimos/máximos, vida útil, activo |
 | POST | `/ubicaciones` | `ubicaciones:gestionar` | Crear ubicación |
 | PATCH | `/ubicaciones/{id}` | `ubicaciones:gestionar` | Capacidad o fuera de servicio |
-| GET | `/usuarios` | `usuarios:gestionar` | Lista de usuarios |
-| PATCH | `/usuarios/{id}` | `usuarios:gestionar` | Rol y activo |
+| GET | `/miembros` | `usuarios:gestionar` | Personas de la empresa |
+| PATCH | `/miembros/{id}` | `usuarios:gestionar` | Rol o retiro (`activo`) |
+| GET | `/invitaciones` | `usuarios:gestionar` | Invitaciones con su estado |
+| POST | `/invitaciones` | `usuarios:gestionar` | Invita `{email, rol}`; devuelve `enlace` |
+| DELETE | `/invitaciones/{id}` | `usuarios:gestionar` | Revoca una invitación pendiente |
+| PUT | `/configuracion` | `configuracion:gestionar` | Cambia los umbrales de vencimiento de la empresa |
+| GET | `/empresas` | autenticado | Plataforma: todas con métricas; resto: las propias |
+| POST | `/empresas` | plataforma | Crea empresa `{nombre, nit?, sector?, bodega_estandar, email_admin?}` |
+| PATCH | `/empresas/{id}` | plataforma | Edita o suspende (`activa`) |
 | GET | `/api-keys` | `apikeys:gestionar` | Claves de equipos |
 | POST | `/api-keys` | `apikeys:gestionar` | Crea clave (`{nombre, dispositivo}`); la devuelve una vez |
 | DELETE | `/api-keys/{id}` | `apikeys:gestionar` | Revoca |
 
-Las acciones de administración solo las puede hacer una persona (no un equipo) y quedan en la tabla `auditoria`.
+Las acciones de administración solo las puede hacer una persona (no un equipo) y quedan en la tabla `auditoria`, con su empresa.
+
+Un lote **caducado** (≤ 7 días para vencer) solo puede moverse al puesto de caducados o a recepción; cualquier otro destino responde `409 LOTE_CADUCADO`.

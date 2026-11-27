@@ -6,6 +6,7 @@ const FLUJO = [
   { color: "var(--congelado)", titulo: "Congelados", texto: "−25 a −18 °C" },
   { color: "var(--refrigerado)", titulo: "Refrigerados", texto: "0 a 4 °C" },
   { color: "var(--seco)", titulo: "Secos", texto: "Insumos y empaque" },
+  { color: "var(--caducados)", titulo: "Caducados", texto: "≤ 7 días para vencer" },
   { color: "var(--despacho)", titulo: "Despacho", texto: "Cuatro muelles" },
 ];
 
@@ -17,7 +18,7 @@ export default async function Inicio() {
       <section className="ingreso-arte">
         <div>
           <h1>Centro de control de la bodega de frío</h1>
-          <p>Stock por lote y ubicación, alertas de mínimos y vencimientos, y el historial de cada estiba que mueven el AMR, los AGV y el brazo clasificador.</p>
+          <p>Para cada empresa cliente: stock por lote y ubicación, despacho FEFO, puesto de caducados, alertas y el historial de cada estiba que mueven el AMR, los AGV y el brazo clasificador.</p>
         </div>
         <ol className="ingreso-flujo" aria-label="Recorrido de la mercancía">
           {FLUJO.map((f) => (
@@ -29,9 +30,9 @@ export default async function Inicio() {
         </ol>
       </section>
       <section className="ingreso-acceso">
-        <h2>Ingresa con tu cuenta de la empresa</h2>
-        <p className="secundario">El acceso lo gestiona el administrador. Si es tu primera vez, entrarás con rol de consulta hasta que te asignen uno.</p>
-        <a className="boton" href="/auth/login?returnTo=/tablero">Ingresar</a>
+        <h2>Ingresa a tu empresa</h2>
+        <p className="secundario">El acceso es por invitación: el administrador de tu empresa te invita con tu correo y un rol. Si ya la recibiste, ingresa con ese mismo correo.</p>
+        <a className="boton" data-tamano="grande" href="/auth/login?returnTo=/tablero">Ingresar</a>
       </section>
     </main>
   );

@@ -6,31 +6,32 @@ import { n1, temperatura } from "@/lib/formato";
 import { Encabezado } from "@/components/ui";
 import { MapaRacks } from "@/components/MapaRacks";
 
-export const metadata: Metadata = { title: "Ubicaciones" };
+export const metadata: Metadata = { title: "Mapa de bodega" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Ubicaciones({ searchParams }: Props) {
   const sp = plano(await searchParams);
   const usuario = await usuarioDePagina();
-  const zonas = await ocupacionZonas();
+  const zonas = await ocupacionZonas(usuario.empresa.id);
   const zona = zonas.find((z) => z.codigo === sp.zona?.toUpperCase()) ?? zonas.find((z) => z.tipo === "CONGELADO") ?? zonas[0];
 
   if (!zona) {
-    return <Encabezado titulo="Ubicaciones" descripcion="Aún no hay zonas creadas. Carga la estructura de la bodega con la migración inicial." />;
+    return <Encabezado empresa={usuario.empresa.nombre} titulo="Mapa de bodega" descripcion="Esta empresa aún no tiene zonas. El administrador de la plataforma puede crearle la bodega estándar desde Empresas." />;
   }
 
   const [celdas, contenido, umbral] = await Promise.all([
-    mapaZona(zona.codigo),
-    existencias({ zona: zona.codigo }),
-    umbralesVencimiento(),
+    mapaZona(usuario.empresa.id, zona.codigo),
+    existencias(usuario.empresa.id, { zona: zona.codigo }),
+    umbralesVencimiento(usuario.empresa.id),
   ]);
 
   return (
     <>
       <Encabezado
-        titulo="Ubicaciones"
-        descripcion="Vista frontal de cada rack: tres niveles de 220 cm de alto, de arriba hacia abajo. Toca una posición para ver la estiba que contiene."
+        empresa={usuario.empresa.nombre}
+        titulo="Mapa de bodega"
+        descripcion="Vista frontal de cada rack (tres niveles de 220 cm). Toca una posición para ver su estiba y moverla o despacharla desde ahí."
       />
       <nav className="pestanas" aria-label="Zonas">
         {zonas.map((z) => (
@@ -55,7 +56,9 @@ export default async function Ubicaciones({ searchParams }: Props) {
         color={zona.color}
         inicial={sp.celda?.toUpperCase()}
         puedeGestionar={usuario.puede("ubicaciones:gestionar")}
-        diasAdvertencia={umbral.advertencia}
+        diasAdvertencia={umbral.fefo}
+        diasCaducado={umbral.caducado}
+        puedeMover={usuario.puede("movimientos:registrar")}
       />
     </>
   );

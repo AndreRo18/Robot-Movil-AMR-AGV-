@@ -10,21 +10,22 @@ export const metadata: Metadata = { title: "Productos" };
 export default async function Productos() {
   const usuario = await usuarioDePagina();
   const gestiona = usuario.puede("catalogo:gestionar");
-  const [productos, categorias] = await Promise.all([listarProductos(gestiona), listarCategorias()]);
+  const [productos, categorias] = await Promise.all([listarProductos(usuario.empresa.id, gestiona), listarCategorias(usuario.empresa.id)]);
 
   return (
     <>
       <Encabezado
+        empresa={usuario.empresa.nombre}
         titulo="Productos"
         descripcion="Catálogo de referencias. La clase de temperatura define en qué zonas se puede guardar cada producto; los mínimos y máximos alimentan las alertas."
       />
       <div className="pila">
         {gestiona && (
-          <Panel titulo="Nuevo producto">
+          <Panel titulo="Nuevo producto" icono="mas">
             <FormProducto categorias={categorias} />
           </Panel>
         )}
-        <Panel titulo="Catálogo" extra={<span className="chico secundario">{productos.length} referencias</span>} sinCuerpo>
+        <Panel titulo="Catálogo" icono="productos" extra={<span className="chico secundario">{productos.length} referencias</span>} sinCuerpo>
           <div className="tabla-marco">
             <table className="tabla">
               <thead>

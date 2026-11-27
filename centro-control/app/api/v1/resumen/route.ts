@@ -3,7 +3,7 @@ import { exigirPermiso } from "@/lib/sesion";
 import { ocupacionZonas, resumen } from "@/lib/repos/inventario";
 
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  const [indicadores, zonas] = await Promise.all([resumen(), ocupacionZonas()]);
-  return ok({ indicadores, zonas });
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const [indicadores, zonas] = await Promise.all([resumen(empresa.id), ocupacionZonas(empresa.id)]);
+  return ok({ empresa, indicadores, zonas });
 });

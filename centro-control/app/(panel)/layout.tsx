@@ -1,50 +1,85 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { auth0 } from "@/lib/auth0";
-import { usuarioActual } from "@/lib/sesion";
-import { NOMBRE_ROL, puede } from "@/lib/permisos";
+import { sesionActual } from "@/lib/sesion";
+import { puede } from "@/lib/permisos";
 import { unaFila } from "@/lib/db";
-import { Navegacion } from "@/components/Navegacion";
+import { Lateral } from "@/components/Lateral";
 
 export const dynamic = "force-dynamic";
 
-export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
-  if (!(await auth0.getSession())) redirect("/auth/login");
-  const usuario = await usuarioActual();
+function PantallaCentro({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <main className="pantalla-centro">
+      <div className="tarjeta-centro">
+        <span className="termometro" aria-hidden><span /><span /><span /></span>
+        <h1>{titulo}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
 
-  if (!usuario) {
+export default async function LayoutPanel({ children }: { children: React.ReactNode }) {
+  const s = await sesionActual();
+  if (s.estado === "SIN_SESION") redirect("/auth/login");
+
+  if (s.estado === "DESACTIVADO") {
     return (
-      <main className="ingreso-acceso" style={{ margin: "10vh auto" }}>
-        <h1>Tu cuenta está desactivada</h1>
+      <PantallaCentro titulo="Tu cuenta está desactivada">
         <p className="secundario">Un administrador debe reactivarla para que vuelvas a ingresar.</p>
         <a className="boton" data-variante="secundario" href="/auth/logout">Cerrar sesión</a>
-      </main>
+      </PantallaCentro>
     );
   }
 
-  const criticas = await unaFila<{ n: number }>(`SELECT count(*)::int AS n FROM v_alertas WHERE severidad = 'CRITICA'`);
+  if (s.estado === "SIN_EMPRESA") {
+    return (
+      <PantallaCentro titulo="Aún no perteneces a ninguna empresa">
+        <p className="secundario">
+          Ingresaste como <strong>{s.email}</strong>. Para entrar, el administrador de tu empresa debe invitar
+          exactamente este correo desde <em>Equipo e invitaciones</em>.
+        </p>
+        {!s.correoVerificado && (
+          <div className="aviso" data-tono="advertencia">
+            Tu correo todavía no está verificado. Abre el mensaje de verificación que te envió el sistema de ingreso
+            y vuelve a entrar; las invitaciones solo se aceptan con un correo verificado.
+          </div>
+        )}
+        <div className="fila">
+          <a className="boton" href="/tablero">Ya me invitaron, volver a intentar</a>
+          <a className="boton" data-variante="secundario" href="/auth/logout">Usar otro correo</a>
+        </div>
+      </PantallaCentro>
+    );
+  }
+
+  const actor = s.actor;
+  const conteo = await unaFila<{ criticas: number; caducados: number }>(
+    `SELECT (SELECT count(*) FROM v_alertas WHERE empresa_id = $1 AND severidad = 'CRITICA')::int AS criticas,
+            (SELECT count(*) FROM v_existencias WHERE empresa_id = $1 AND estado_lote = 'CADUCADO' AND NOT en_caducados)::int AS caducados`,
+    [actor.empresa.id],
+  );
 
   const grupos = [
     {
       titulo: "Operación",
       enlaces: [
-        { href: "/tablero", texto: "Tablero" },
-        { href: "/inventario", texto: "Inventario" },
-        { href: "/ubicaciones", texto: "Ubicaciones" },
-        { href: "/alertas", texto: "Alertas", contador: criticas?.n ?? 0 },
-        { href: "/movimientos", texto: "Movimientos" },
+        { href: "/tablero", texto: "Tablero", icono: "tablero" },
+        { href: "/inventario", texto: "Inventario", icono: "inventario" },
+        { href: "/ubicaciones", texto: "Mapa de bodega", icono: "ubicaciones" },
+        { href: "/movimientos", texto: "Movimientos", icono: "movimientos" },
+        { href: "/alertas", texto: "Alertas", icono: "alertas", contador: conteo?.criticas ?? 0 },
+        { href: "/caducados", texto: "Caducados", icono: "caducados", contador: conteo?.caducados ?? 0 },
       ],
     },
-    {
-      titulo: "Catálogo",
-      enlaces: [{ href: "/productos", texto: "Productos" }],
-    },
-    ...(puede(usuario.rol, "usuarios:gestionar")
+    { titulo: "Catálogo", enlaces: [{ href: "/productos", texto: "Productos", icono: "productos" }] },
+    ...(puede(actor.rol, "usuarios:gestionar")
       ? [{
           titulo: "Administración",
           enlaces: [
-            { href: "/admin/usuarios", texto: "Usuarios y roles" },
-            { href: "/admin/equipos", texto: "Equipos y claves" },
+            { href: "/admin/equipo", texto: "Equipo e invitaciones", icono: "equipo" },
+            { href: "/admin/equipos", texto: "Robots y claves", icono: "robot" },
+            { href: "/admin/ajustes", texto: "Ajustes de vencimiento", icono: "ajustes" },
+            ...(actor.superadmin ? [{ href: "/admin/empresas", texto: "Empresas", icono: "empresas" }] : []),
           ],
         }]
       : []),
@@ -52,23 +87,12 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
 
   return (
     <div className="app">
-      <aside className="lateral">
-        <Link href="/tablero" className="marca">
-          <span className="termometro" aria-hidden><span /><span /><span /></span>
-          <span>
-            <span className="marca-nombre">Centro de Control</span>
-            <br />
-            <span className="marca-sub">Bodega de cadena de frío</span>
-          </span>
-        </Link>
-        <Navegacion grupos={grupos} />
-        <div className="lateral-pie">
-          <strong>{usuario.nombre}</strong>
-          <span>{NOMBRE_ROL[usuario.rol]}</span>
-          <br />
-          <a href="/auth/logout">Cerrar sesión</a>
-        </div>
-      </aside>
+      <Lateral
+        grupos={grupos}
+        empresas={actor.empresas.map((e) => ({ id: e.id, nombre: e.nombre, color: e.color, rol: actor.superadmin ? "admin" : e.rol }))}
+        empresaActiva={actor.empresa.id}
+        usuario={{ nombre: actor.nombre, rol: actor.rol }}
+      />
       <main className="contenido">{children}</main>
     </div>
   );

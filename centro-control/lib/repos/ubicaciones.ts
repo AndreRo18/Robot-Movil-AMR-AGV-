@@ -3,28 +3,18 @@ import { consulta, unaFila, Filtros } from "../db";
 import { noEncontrado } from "../errores";
 import { auditar } from "./auditoria";
 
-export type Zona = {
-  id: number; codigo: string; nombre: string; tipo: string;
-  temp_min: number | null; temp_max: number | null; color: string;
-};
-
 export type Ubicacion = {
   id: number; codigo: string; zona: string; zona_tipo: string; tipo: string;
   rack: number | null; nivel: number | null; posicion: number | null;
   capacidad_estibas: number; activo: boolean; estibas: number; cantidad: number;
 };
 
-export async function listarZonas() {
-  return consulta<Zona>(
-    `SELECT id, codigo, nombre, tipo, temp_min::float8, temp_max::float8, color FROM zonas ORDER BY orden, codigo`,
-  );
-}
-
-export async function listarUbicaciones(f: { zona?: string; tipo?: string; libres?: boolean } = {}) {
+export async function listarUbicaciones(empresa: number, f: { zona?: string; tipo?: string; libres?: boolean } = {}) {
   const w = new Filtros()
+    .agregar("u.empresa_id = ?", empresa)
     .agregar("z.codigo = ?", f.zona?.toUpperCase())
     .agregar("u.tipo = ?", f.tipo?.toUpperCase());
-  const libres = f.libres ? "HAVING count(DISTINCT e.estiba_codigo) < u.capacidad_estibas" : "";
+  const libres = f.libres ? "HAVING count(DISTINCT e.estiba_codigo) < u.capacidad_estibas AND u.activo" : "";
   return consulta<Ubicacion>(
     `SELECT u.id, u.codigo, z.codigo AS zona, z.tipo AS zona_tipo, u.tipo, u.rack, u.nivel, u.posicion,
             u.capacidad_estibas, u.activo,
@@ -39,28 +29,31 @@ export async function listarUbicaciones(f: { zona?: string; tipo?: string; libre
 }
 
 export async function crearUbicacion(
+  empresa: number,
   d: { zona: string; codigo: string; tipo: string; rack?: number; nivel?: number; posicion?: number; capacidad_estibas: number },
   usuarioId: number,
 ) {
   const fila = await unaFila<{ id: number }>(
-    `INSERT INTO ubicaciones (zona_id, codigo, tipo, rack, nivel, posicion, capacidad_estibas)
-     SELECT z.id, $2, $3, $4, $5, $6, $7 FROM zonas z WHERE z.codigo = $1
+    `INSERT INTO ubicaciones (empresa_id, zona_id, codigo, tipo, rack, nivel, posicion, capacidad_estibas)
+     SELECT $1, z.id, $3, $4, $5, $6, $7, $8 FROM zonas z WHERE z.empresa_id = $1 AND z.codigo = $2
      RETURNING id`,
-    [d.zona.toUpperCase(), d.codigo, d.tipo, d.rack ?? null, d.nivel ?? null, d.posicion ?? null, d.capacidad_estibas],
+    [empresa, d.zona.toUpperCase(), d.codigo, d.tipo, d.rack ?? null, d.nivel ?? null, d.posicion ?? null, d.capacidad_estibas],
   );
   if (!fila) throw noEncontrado(`La zona ${d.zona}`);
-  await auditar(usuarioId, "ubicacion.creada", "ubicaciones", fila.id, d);
+  await auditar(empresa, usuarioId, "ubicacion.creada", "ubicaciones", fila.id, d);
   return fila;
 }
 
-export async function editarUbicacion(id: number, c: { capacidad_estibas?: number; activo?: boolean }, usuarioId: number) {
+export async function editarUbicacion(
+  empresa: number, id: number, c: { capacidad_estibas?: number; activo?: boolean }, usuarioId: number,
+) {
   const fila = await unaFila<{ id: number }>(
     `UPDATE ubicaciones
-     SET capacidad_estibas = coalesce($2, capacidad_estibas), activo = coalesce($3, activo)
-     WHERE id = $1 RETURNING id`,
-    [id, c.capacidad_estibas ?? null, c.activo ?? null],
+     SET capacidad_estibas = coalesce($3, capacidad_estibas), activo = coalesce($4, activo)
+     WHERE id = $1 AND empresa_id = $2 RETURNING id`,
+    [id, empresa, c.capacidad_estibas ?? null, c.activo ?? null],
   );
   if (!fila) throw noEncontrado("La ubicación");
-  await auditar(usuarioId, "ubicacion.editada", "ubicaciones", id, c);
+  await auditar(empresa, usuarioId, "ubicacion.editada", "ubicaciones", id, c);
   return fila;
 }

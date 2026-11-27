@@ -7,12 +7,13 @@ import { auth0 } from "@/lib/auth0";
 //    La API (/api/*) responde 401 en JSON por su cuenta, para que los
 //    equipos con API key no reciban redirecciones HTML.
 const PUBLICAS = ["/", "/favicon.ico"];
+const PREFIJOS_PUBLICOS = ["/auth", "/api", "/invitacion"];
 
 export async function proxy(request: NextRequest) {
   const respuestaAuth = await auth0.middleware(request);
   const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith("/auth") || pathname.startsWith("/api") || PUBLICAS.includes(pathname)) {
+  if (PREFIJOS_PUBLICOS.some((p) => pathname.startsWith(p)) || PUBLICAS.includes(pathname)) {
     return respuestaAuth;
   }
 

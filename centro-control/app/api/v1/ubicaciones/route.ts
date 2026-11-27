@@ -12,13 +12,13 @@ const filtros = z.object({
 
 /** ?libres=true devuelve solo las que aún aceptan estibas (útil para el AGV). */
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
-  const filas = await listarUbicaciones(filtros.parse(parametros(req)));
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
+  const filas = await listarUbicaciones(empresa.id, filtros.parse(parametros(req)));
   return ok(filas, { meta: { total: filas.length } });
 });
 
 export const POST = ruta(async (req) => {
   const actor = exigirUsuario(await exigirPermiso(req, "ubicaciones:gestionar"));
   const datos = ubicacionNueva.parse(await leerJson(req));
-  return ok(await crearUbicacion(datos, actor.id), { estado: 201 });
+  return ok(await crearUbicacion(actor.empresa.id, datos, actor.id), { estado: 201 });
 });

@@ -5,7 +5,7 @@ export class ErrorCliente extends Error {
   }
 }
 
-export async function api<T = unknown>(metodo: "GET" | "POST" | "PATCH" | "DELETE", url: string, cuerpo?: unknown): Promise<T> {
+export async function api<T = unknown>(metodo: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, cuerpo?: unknown): Promise<T> {
   const res = await fetch(url, {
     method: metodo,
     headers: cuerpo ? { "Content-Type": "application/json" } : undefined,

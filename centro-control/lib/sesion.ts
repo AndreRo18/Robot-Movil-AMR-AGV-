@@ -1,17 +1,26 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { auth0 } from "./auth0";
-import { unaFila } from "./db";
+import { consulta, unaFila } from "./db";
 import { noAutenticado, sinPermiso, ErrorApi } from "./errores";
 import { puede, type Permiso, type RolUsuario } from "./permisos";
+
+export type Empresa = { id: number; slug: string; nombre: string; color: string };
+export type EmpresaConRol = Empresa & { rol: RolUsuario };
 
 export type ActorUsuario = {
   tipo: "USUARIO";
   id: number;
-  rol: RolUsuario;
   nombre: string;
   email: string;
+  superadmin: boolean;
+  /** Rol en la empresa activa */
+  rol: RolUsuario;
+  empresa: Empresa;
+  /** Empresas a las que puede entrar (para el selector) */
+  empresas: EmpresaConRol[];
 };
 
 export type ActorEquipo = {
@@ -20,10 +29,20 @@ export type ActorEquipo = {
   rol: "equipo";
   nombre: string;
   dispositivo: string;
+  superadmin: false;
+  empresa: Empresa;
 };
 
 export type Actor = ActorUsuario | ActorEquipo;
 
+/** Estado de la sesión para las páginas (más detallado que el actor). */
+export type EstadoSesion =
+  | { estado: "SIN_SESION" }
+  | { estado: "DESACTIVADO" }
+  | { estado: "SIN_EMPRESA"; email: string; nombre: string; correoVerificado: boolean }
+  | { estado: "OK"; actor: ActorUsuario };
+
+export const COOKIE_EMPRESA = "ccb_empresa";
 const PREFIJO_CLAVE = "ccb_";
 
 export function hashClave(clave: string) {
@@ -35,6 +54,10 @@ export function generarClave() {
   return { clave, prefijo: clave.slice(0, 12), hash: hashClave(clave) };
 }
 
+export function generarToken() {
+  return randomBytes(24).toString("base64url");
+}
+
 function correosAdmin() {
   return (process.env.ADMIN_EMAILS ?? "")
     .split(",")
@@ -43,58 +66,141 @@ function correosAdmin() {
 }
 
 /**
- * Usuario del panel a partir de la sesión de Auth0. La primera vez que alguien
- * entra se crea su registro con rol "consulta" (o "admin" si su correo está
- * en ADMIN_EMAILS). Después, el rol solo cambia desde Administración.
+ * Resuelve la sesión de Auth0:
+ * 1. Registra o actualiza a la persona.
+ * 2. Si su correo está verificado, acepta las invitaciones pendientes a ese correo.
+ * 3. Elige la empresa activa (la última que usó, si todavía tiene acceso).
  */
-export const usuarioActual = cache(async (): Promise<ActorUsuario | null> => {
+export const sesionActual = cache(async (): Promise<EstadoSesion> => {
   const sesion = await auth0.getSession();
-  if (!sesion?.user?.sub) return null;
+  if (!sesion?.user?.sub) return { estado: "SIN_SESION" };
 
-  const { sub, email = "", name, nickname } = sesion.user as Record<string, string | undefined>;
-  const correo = (email ?? "").toLowerCase();
-  const rolInicial: RolUsuario = correosAdmin().includes(correo) ? "admin" : "consulta";
+  const u = sesion.user as Record<string, unknown>;
+  const correo = String(u.email ?? "").toLowerCase();
+  const nombre = String(u.name || u.nickname || correo || "Usuario");
+  // Solo un correo verificado puede reclamar invitaciones o el rol de plataforma
+  const verificado = u.email_verified === true;
+  const esAdminPlataforma = verificado && correosAdmin().includes(correo);
 
-  const fila = await unaFila<{ id: number; rol: RolUsuario; nombre: string; email: string; activo: boolean }>(
-    `INSERT INTO usuarios (auth0_sub, email, nombre, rol)
+  const usuario = await unaFila<{ id: number; activo: boolean; es_superadmin: boolean; empresa_activa_id: number | null }>(
+    `INSERT INTO usuarios (auth0_sub, email, nombre, es_superadmin)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (auth0_sub) DO UPDATE
-       SET email = EXCLUDED.email, ultimo_acceso = now()
-     RETURNING id, rol, nombre, email, activo`,
-    [sub, correo, name || nickname || correo || "Usuario", rolInicial],
+       SET email = EXCLUDED.email,
+           es_superadmin = usuarios.es_superadmin OR EXCLUDED.es_superadmin,
+           ultimo_acceso = now()
+     RETURNING id, activo, es_superadmin, empresa_activa_id`,
+    [sesion.user.sub, correo, nombre, esAdminPlataforma],
+  );
+  if (!usuario || !usuario.activo) return { estado: "DESACTIVADO" };
+
+  if (verificado && correo) {
+    await consulta(
+      `WITH aceptadas AS (
+         UPDATE invitaciones SET aceptada = now(), aceptada_por = $1
+         WHERE email = $2 AND aceptada IS NULL AND revocada IS NULL AND expira > now()
+         RETURNING empresa_id, rol
+       )
+       INSERT INTO membresias (usuario_id, empresa_id, rol)
+       SELECT $1, empresa_id, rol FROM aceptadas
+       ON CONFLICT (usuario_id, empresa_id) DO UPDATE SET rol = EXCLUDED.rol, activo = true`,
+      [usuario.id, correo],
+    );
+  }
+
+  // Superadmin: entra a todas las empresas como admin. Resto: sus membresías.
+  const empresas = await consulta<EmpresaConRol>(
+    usuario.es_superadmin
+      ? `SELECT e.id, e.slug, e.nombre, e.color, coalesce(m.rol, 'admin') AS rol
+         FROM empresas e LEFT JOIN membresias m ON m.empresa_id = e.id AND m.usuario_id = $1
+         WHERE e.activa ORDER BY e.nombre`
+      : `SELECT e.id, e.slug, e.nombre, e.color, m.rol
+         FROM membresias m JOIN empresas e ON e.id = m.empresa_id
+         WHERE m.usuario_id = $1 AND m.activo AND e.activa ORDER BY e.nombre`,
+    [usuario.id],
   );
 
-  if (!fila || !fila.activo) return null;
-  return { tipo: "USUARIO", id: fila.id, rol: fila.rol, nombre: fila.nombre, email: fila.email };
+  if (!empresas.length) {
+    return { estado: "SIN_EMPRESA", email: correo, nombre, correoVerificado: verificado };
+  }
+
+  const preferida = Number((await cookies()).get(COOKIE_EMPRESA)?.value) || usuario.empresa_activa_id;
+  const activa = empresas.find((e) => e.id === preferida) ?? empresas[0];
+  const rol: RolUsuario = usuario.es_superadmin ? "admin" : activa.rol;
+
+  return {
+    estado: "OK",
+    actor: {
+      tipo: "USUARIO",
+      id: usuario.id,
+      nombre,
+      email: correo,
+      superadmin: usuario.es_superadmin,
+      rol,
+      empresa: { id: activa.id, slug: activa.slug, nombre: activa.nombre, color: activa.color },
+      empresas,
+    },
+  };
 });
+
+export async function usuarioActual(): Promise<ActorUsuario | null> {
+  const s = await sesionActual();
+  return s.estado === "OK" ? s.actor : null;
+}
 
 /** Equipo autenticado con "Authorization: Bearer ccb_…". */
 async function equipoDesdeCabecera(req: Request): Promise<ActorEquipo | null | undefined> {
   const cabecera = req.headers.get("authorization") ?? "";
   const m = cabecera.match(/^Bearer\s+(\S+)$/i);
-  if (!m) return undefined; // no intentó autenticarse como equipo
+  if (!m) return undefined;
   if (!m[1].startsWith(PREFIJO_CLAVE)) return null;
 
-  const fila = await unaFila<{ id: number; nombre: string; dispositivo: string }>(
-    `UPDATE api_keys SET ultimo_uso = now()
-     WHERE hash = $1 AND activo
-     RETURNING id, nombre, dispositivo`,
+  const fila = await unaFila<{ id: number; nombre: string; dispositivo: string; empresa_id: number; slug: string; empresa: string; color: string }>(
+    `UPDATE api_keys k SET ultimo_uso = now()
+     FROM empresas e
+     WHERE k.hash = $1 AND k.activo AND e.id = k.empresa_id AND e.activa
+     RETURNING k.id, k.nombre, k.dispositivo, k.empresa_id, e.slug, e.nombre AS empresa, e.color`,
     [hashClave(m[1])],
   );
   if (!fila) return null;
-  return { tipo: "ROBOT", apiKeyId: fila.id, rol: "equipo", nombre: fila.nombre, dispositivo: fila.dispositivo };
+  return {
+    tipo: "ROBOT",
+    apiKeyId: fila.id,
+    rol: "equipo",
+    nombre: fila.nombre,
+    dispositivo: fila.dispositivo,
+    superadmin: false,
+    empresa: { id: fila.empresa_id, slug: fila.slug, nombre: fila.empresa, color: fila.color },
+  };
 }
 
-/** Resuelve quién hace la petición: equipo (API key) o usuario (sesión). */
+/** Quién hace la petición: equipo (API key) o persona (sesión), siempre dentro de una empresa. */
 export async function obtenerActor(req: Request): Promise<Actor | null> {
   const equipo = await equipoDesdeCabecera(req);
-  if (equipo !== undefined) return equipo; // con cabecera Bearer no se usa la cookie
+  if (equipo !== undefined) return equipo;
   return usuarioActual();
 }
 
-export async function exigirPermiso(req: Request, permiso: Permiso): Promise<Actor> {
+async function sinActor(req: Request): Promise<ErrorApi> {
+  if (!req.headers.get("authorization")) {
+    const s = await sesionActual();
+    if (s.estado === "SIN_EMPRESA") {
+      return new ErrorApi(403, "SIN_EMPRESA", "Tu cuenta aún no pertenece a ninguna empresa: pide una invitación");
+    }
+    if (s.estado === "DESACTIVADO") return new ErrorApi(403, "CUENTA_DESACTIVADA", "Tu cuenta está desactivada");
+  }
+  return noAutenticado();
+}
+
+/** Actor obligatorio, con un error claro si la cuenta aún no tiene empresa. */
+export async function exigirActor(req: Request): Promise<Actor> {
   const actor = await obtenerActor(req);
-  if (!actor) throw noAutenticado();
+  if (!actor) throw await sinActor(req);
+  return actor;
+}
+
+export async function exigirPermiso(req: Request, permiso: Permiso): Promise<Actor> {
+  const actor = await exigirActor(req);
   if (!puede(actor.rol, permiso)) throw sinPermiso();
   return actor;
 }
@@ -102,6 +208,15 @@ export async function exigirPermiso(req: Request, permiso: Permiso): Promise<Act
 export function exigirUsuario(actor: Actor): ActorUsuario {
   if (actor.tipo !== "USUARIO") {
     throw new ErrorApi(403, "SOLO_USUARIOS", "Esta acción solo la puede hacer una persona");
+  }
+  return actor;
+}
+
+export async function exigirSuperadmin(req: Request): Promise<ActorUsuario> {
+  const actor = await obtenerActor(req);
+  if (!actor) throw noAutenticado();
+  if (actor.tipo !== "USUARIO" || !actor.superadmin) {
+    throw new ErrorApi(403, "SOLO_PLATAFORMA", "Solo el administrador de la plataforma puede hacer esto");
   }
   return actor;
 }

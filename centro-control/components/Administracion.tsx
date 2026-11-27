@@ -3,19 +3,55 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, datosFormulario, ErrorCliente } from "@/lib/cliente";
+import { Icono } from "./Icono";
 
-const ROLES: Array<[string, string]> = [
-  ["admin", "Administrador"],
-  ["supervisor", "Supervisor de bodega"],
-  ["operador", "Operador"],
-  ["consulta", "Consulta"],
+const ROLES: Array<[string, string, string]> = [
+  ["admin", "Administrador", "Todo en la empresa, incluidas invitaciones"],
+  ["supervisor", "Supervisor", "Catálogo, ubicaciones y ajustes"],
+  ["operador", "Operador", "Registra entradas, traslados y salidas"],
+  ["consulta", "Consulta", "Solo lectura"],
 ];
 
 function mensajeDe(e: unknown) {
   return e instanceof ErrorCliente ? e.message : "No se pudo conectar con el servidor";
 }
 
-export function EditorUsuario({ id, rol, activo, esYo }: { id: number; rol: string; activo: boolean; esYo: boolean }) {
+/** Texto del correo de invitación (se abre en el programa de correo de quien invita). */
+export function enlaceCorreo(d: { email: string; empresa: string; rol: string; enlace: string; invita: string }) {
+  const rol = ROLES.find((r) => r[0] === d.rol)?.[1] ?? d.rol;
+  const asunto = `Invitación al Centro de Control · ${d.empresa}`;
+  const cuerpo = [
+    "Hola,",
+    "",
+    `${d.invita} te invitó a ${d.empresa} en el Centro de Control de bodega, con el rol de ${rol}.`,
+    "",
+    `1. Abre este enlace: ${d.enlace}`,
+    `2. Ingresa o crea tu cuenta usando exactamente este correo: ${d.email}`,
+    "3. Si te llega un correo de verificación, confírmalo y vuelve a entrar.",
+    "",
+    "La invitación vence en 14 días.",
+  ].join("\n");
+  return `mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+}
+
+function BotonCopiar({ texto, etiqueta = "Copiar enlace" }: { texto: string; etiqueta?: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <button
+      type="button"
+      className="boton"
+      data-variante="secundario"
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 1800); } catch { /* sin permiso de portapapeles */ }
+      }}
+    >
+      <Icono nombre={copiado ? "check" : "copiar"} /> {copiado ? "Copiado" : etiqueta}
+    </button>
+  );
+}
+
+// --- Equipo ---------------------------------------------------------------------
+export function EditorMiembro({ id, rol, activo, esYo }: { id: number; rol: string; activo: boolean; esYo: boolean }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
@@ -24,7 +60,7 @@ export function EditorUsuario({ id, rol, activo, esYo }: { id: number; rol: stri
     setOcupado(true);
     setError(undefined);
     try {
-      await api("PATCH", `/api/v1/usuarios/${id}`, cambios);
+      await api("PATCH", `/api/v1/miembros/${id}`, cambios);
       router.refresh();
     } catch (e) {
       setError(mensajeDe(e));
@@ -34,13 +70,13 @@ export function EditorUsuario({ id, rol, activo, esYo }: { id: number; rol: stri
   }
 
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      <select aria-label="Rol" defaultValue={rol} disabled={ocupado || esYo} onChange={(e) => guardar({ rol: e.target.value })}>
+    <div className="fila">
+      <select aria-label="Rol" defaultValue={rol} disabled={ocupado || esYo || !activo} onChange={(e) => guardar({ rol: e.target.value })}>
         {ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
       {!esYo && (
         <button className="boton" data-variante={activo ? "peligro" : "secundario"} disabled={ocupado} onClick={() => guardar({ activo: !activo })}>
-          {activo ? "Desactivar" : "Reactivar"}
+          {activo ? "Retirar de la empresa" : "Reincorporar"}
         </button>
       )}
       {esYo && <span className="chico secundario">Tu cuenta</span>}
@@ -49,6 +85,84 @@ export function EditorUsuario({ id, rol, activo, esYo }: { id: number; rol: stri
   );
 }
 
+export function FormInvitacion({ empresa, invita }: { empresa: string; invita: string }) {
+  const router = useRouter();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string>();
+  const [creada, setCreada] = useState<{ email: string; rol: string; enlace: string }>();
+
+  return (
+    <div className="pila" style={{ gap: 12 }}>
+      <form
+        className="formulario"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const form = ev.currentTarget;
+          setOcupado(true);
+          setError(undefined);
+          try {
+            const r = await api<{ email: string; rol: string; enlace: string }>("POST", "/api/v1/invitaciones", datosFormulario(form));
+            setCreada(r);
+            form.reset();
+            router.refresh();
+          } catch (e) {
+            setError(mensajeDe(e));
+          } finally {
+            setOcupado(false);
+          }
+        }}
+      >
+        <label className="campo" style={{ gridColumn: "span 2" }}>
+          <span>Correo de la persona</span>
+          <input name="email" type="email" required placeholder="nombre@empresa.com" autoComplete="off" />
+        </label>
+        <label className="campo">
+          <span>Rol</span>
+          <select name="rol" defaultValue="operador">
+            {ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </label>
+        <div className="formulario-acciones">
+          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="correo" /> {ocupado ? "Creando…" : "Crear invitación"}</button>
+          <span className="campo-ayuda">La persona entra con ese mismo correo (verificado) y queda agregada sola.</span>
+          {error && <span className="campo-error">{error}</span>}
+        </div>
+      </form>
+      {creada && (
+        <div className="aviso" data-tono="correcto" role="status">
+          <div style={{ marginBottom: 8 }}>Invitación lista para <strong>{creada.email}</strong>. Envíala por correo o comparte el enlace:</div>
+          <div className="fila">
+            <a className="boton" href={enlaceCorreo({ ...creada, empresa, invita })}><Icono nombre="correo" /> Enviar por correo</a>
+            <BotonCopiar texto={creada.enlace} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AccionesInvitacion({ id, email, rol, enlace, empresa, invita }: { id: number; email: string; rol: string; enlace: string; empresa: string; invita: string }) {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  return (
+    <span className="fila">
+      <a className="boton" data-variante="secundario" href={enlaceCorreo({ email, rol, enlace, empresa, invita })} title="Abrir correo"><Icono nombre="correo" /> Reenviar</a>
+      <BotonCopiar texto={enlace} etiqueta="Enlace" />
+      <button
+        className="boton"
+        data-variante="peligro"
+        onClick={async () => {
+          try { await api("DELETE", `/api/v1/invitaciones/${id}`); router.refresh(); } catch (e) { setError(mensajeDe(e)); }
+        }}
+      >
+        Revocar
+      </button>
+      {error && <span className="campo-error">{error}</span>}
+    </span>
+  );
+}
+
+// --- Robots y claves ---------------------------------------------------------------
 export function FormEquipo() {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
@@ -77,16 +191,16 @@ export function FormEquipo() {
         }}
       >
         <label className="campo">
-          <span>Equipo</span>
+          <span>Código del equipo</span>
           <input name="dispositivo" required placeholder="AGV-CG-01" />
-          <span className="campo-ayuda">Código que aparecerá en el historial</span>
+          <span className="campo-ayuda">Aparece en el historial</span>
         </label>
         <label className="campo" style={{ gridColumn: "span 2" }}>
           <span>Descripción</span>
           <input name="nombre" required placeholder="AGV de almacenamiento, zona de congelados" />
         </label>
         <div className="formulario-acciones">
-          <button className="boton" type="submit" disabled={ocupado}>{ocupado ? "Creando…" : "Crear clave"}</button>
+          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="claves" /> {ocupado ? "Creando…" : "Crear clave"}</button>
           {error && <span className="campo-error">{error}</span>}
         </div>
       </form>
@@ -94,6 +208,7 @@ export function FormEquipo() {
         <div className="aviso" data-tono="advertencia" role="status">
           Clave de <strong>{nueva.dispositivo}</strong>. Cópiala ahora y guárdala en el equipo: no se volverá a mostrar.
           <code className="clave-generada">{nueva.clave}</code>
+          <div style={{ marginTop: 8 }}><BotonCopiar texto={nueva.clave} etiqueta="Copiar clave" /></div>
         </div>
       )}
     </div>
@@ -109,23 +224,145 @@ export function RevocarClave({ id, dispositivo }: { id: number; dispositivo: str
     return <button className="boton" data-variante="peligro" onClick={() => setConfirmar(true)}>Revocar</button>;
   }
   return (
-    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+    <span className="fila">
       <span className="chico">¿{dispositivo} dejará de operar?</span>
       <button
         className="boton"
-        data-variante="peligro"
+        data-variante="critico"
         onClick={async () => {
-          try {
-            await api("DELETE", `/api/v1/api-keys/${id}`);
-            router.refresh();
-          } catch (e) {
-            setError(mensajeDe(e));
-          }
+          try { await api("DELETE", `/api/v1/api-keys/${id}`); router.refresh(); } catch (e) { setError(mensajeDe(e)); }
         }}
       >
         Sí, revocar
       </button>
       <button className="boton" data-variante="secundario" onClick={() => setConfirmar(false)}>Cancelar</button>
+      {error && <span className="campo-error">{error}</span>}
+    </span>
+  );
+}
+
+// --- Ajustes de vencimiento ------------------------------------------------------------
+export function FormAjustes({ inicial }: { inicial: { alerta: number; fefo: number; caducado: number } }) {
+  const router = useRouter();
+  const [v, setV] = useState(inicial);
+  const [aviso, setAviso] = useState<{ tono: string; texto: string }>();
+  const [ocupado, setOcupado] = useState(false);
+  const campo = (k: keyof typeof v, titulo: string, ayuda: string) => (
+    <label className="campo">
+      <span>{titulo}</span>
+      <input type="number" min={0} value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })} />
+      <span className="campo-ayuda">{ayuda}</span>
+    </label>
+  );
+  return (
+    <form
+      className="formulario"
+      onSubmit={async (ev) => {
+        ev.preventDefault();
+        setOcupado(true);
+        setAviso(undefined);
+        try {
+          await api("PUT", "/api/v1/configuracion", { dias_alerta_vencimiento: v.alerta, dias_fefo: v.fefo, dias_caducado: v.caducado });
+          setAviso({ tono: "correcto", texto: "Ajustes guardados. Las alertas y el orden de despacho ya usan los nuevos valores." });
+          router.refresh();
+        } catch (e) {
+          setAviso({ tono: "critico", texto: mensajeDe(e) });
+        } finally {
+          setOcupado(false);
+        }
+      }}
+    >
+      {campo("alerta", "Aviso de vencimiento (días)", "Alerta informativa; 90 = 3 meses")}
+      {campo("fefo", "FEFO (días)", "Desde aquí el lote se despacha primero")}
+      {campo("caducado", "Caducado (días)", "Desde aquí va al puesto de caducados")}
+      <div className="formulario-acciones">
+        <button className="boton" type="submit" disabled={ocupado}><Icono nombre="check" /> {ocupado ? "Guardando…" : "Guardar ajustes"}</button>
+        <button type="button" className="boton" data-variante="secundario" onClick={() => setV({ alerta: 90, fefo: 30, caducado: 7 })}>Volver a 90 / 30 / 7</button>
+      </div>
+      {aviso && <div className="aviso ancho" data-tono={aviso.tono} role="status">{aviso.texto}</div>}
+    </form>
+  );
+}
+
+// --- Empresas (plataforma) ------------------------------------------------------------------
+export function FormEmpresa({ invita }: { invita: string }) {
+  const router = useRouter();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string>();
+  const [creada, setCreada] = useState<{ nombre: string; email?: string; enlace: string | null }>();
+
+  return (
+    <div className="pila" style={{ gap: 12 }}>
+      <form
+        className="formulario"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const form = ev.currentTarget;
+          const d = datosFormulario(form);
+          setOcupado(true);
+          setError(undefined);
+          try {
+            const r = await api<{ enlace_invitacion: string | null }>("POST", "/api/v1/empresas", {
+              ...d, bodega_estandar: (form.elements.namedItem("bodega_estandar") as HTMLInputElement).checked,
+            });
+            setCreada({ nombre: d.nombre, email: d.email_admin, enlace: r.enlace_invitacion });
+            form.reset();
+            router.refresh();
+          } catch (e) {
+            setError(mensajeDe(e));
+          } finally {
+            setOcupado(false);
+          }
+        }}
+      >
+        <label className="campo" style={{ gridColumn: "span 2" }}><span>Nombre de la empresa</span><input name="nombre" required placeholder="Frigorífico del Norte S.A.S." /></label>
+        <label className="campo"><span>NIT</span><input name="nit" placeholder="900.000.000-0" /></label>
+        <label className="campo"><span>Sector</span><input name="sector" placeholder="Avícola, lácteos, cárnicos…" /></label>
+        <label className="campo" style={{ gridColumn: "span 2" }}>
+          <span>Correo del administrador de la empresa</span>
+          <input name="email_admin" type="email" placeholder="gerente@empresa.com" />
+          <span className="campo-ayuda">Recibe una invitación con rol de administrador</span>
+        </label>
+        <label className="campo" style={{ alignSelf: "center" }}>
+          <span className="fila"><input type="checkbox" name="bodega_estandar" defaultChecked /> Crear bodega estándar</span>
+          <span className="campo-ayuda">Recepción, congelados, refrigerados, secos, caducados y 4 muelles</span>
+        </label>
+        <div className="formulario-acciones">
+          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="empresas" /> {ocupado ? "Creando…" : "Crear empresa"}</button>
+          {error && <span className="campo-error">{error}</span>}
+        </div>
+      </form>
+      {creada && (
+        <div className="aviso" data-tono="correcto" role="status">
+          <div style={{ marginBottom: creada.enlace ? 8 : 0 }}>Empresa <strong>{creada.nombre}</strong> creada.</div>
+          {creada.enlace && creada.email && (
+            <div className="fila">
+              <a className="boton" href={enlaceCorreo({ email: creada.email, empresa: creada.nombre, rol: "admin", enlace: creada.enlace, invita })}>
+                <Icono nombre="correo" /> Enviar invitación al administrador
+              </a>
+              <BotonCopiar texto={creada.enlace} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function EstadoEmpresa({ id, activa }: { id: number; activa: boolean }) {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  return (
+    <span className="fila">
+      <button
+        className="boton"
+        data-variante={activa ? "peligro" : "secundario"}
+        onClick={async () => {
+          try { await api("PATCH", `/api/v1/empresas/${id}`, { activa: !activa }); router.refresh(); } catch (e) { setError(mensajeDe(e)); }
+        }}
+      >
+        {activa ? "Suspender" : "Reactivar"}
+      </button>
       {error && <span className="campo-error">{error}</span>}
     </span>
   );

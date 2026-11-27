@@ -8,7 +8,7 @@ import { sugerenciaDespacho as esquema } from "@/lib/validacion";
  * GET /api/v1/despacho/sugerencia?sku=CG-ALA&cantidad=50
  */
 export const GET = ruta(async (req) => {
-  await exigirPermiso(req, "inventario:leer");
+  const { empresa } = await exigirPermiso(req, "inventario:leer");
   const { sku, cantidad } = esquema.parse(parametros(req));
-  return ok(await sugerenciaDespacho(sku, cantidad));
+  return ok(await sugerenciaDespacho(empresa.id, sku, cantidad));
 });

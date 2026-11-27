@@ -38,7 +38,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Esquema y datos demo
         run: |
-          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f db/migrations/001_esquema.sql
+          for f in db/migrations/*.sql; do psql "$PGURL" -v ON_ERROR_STOP=1 -q -f "$f"; done
           psql "$PGURL" -v ON_ERROR_STOP=1 -q -f db/seed/demo.sql
       - name: Reglas de negocio (SQL)
         run: psql "$PGURL" -v ON_ERROR_STOP=1 -f db/pruebas/reglas_negocio.sql

@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CeldaMapa, Existencia } from "@/lib/tipos";
 import { api, ErrorCliente } from "@/lib/cliente";
-import { fecha, n } from "@/lib/formato";
+import { ETIQUETA, fecha, n } from "@/lib/formato";
 
 type Props = {
   celdas: CeldaMapa[];
@@ -13,9 +14,11 @@ type Props = {
   inicial?: string;
   puedeGestionar: boolean;
   diasAdvertencia: number;
+  diasCaducado: number;
+  puedeMover: boolean;
 };
 
-export function MapaRacks({ celdas, existencias, color, inicial, puedeGestionar, diasAdvertencia }: Props) {
+export function MapaRacks({ celdas, existencias, color, inicial, puedeGestionar, diasAdvertencia, diasCaducado, puedeMover }: Props) {
   const [seleccion, setSeleccion] = useState<string | undefined>(inicial);
   const enRacks = celdas.filter((c) => c.rack != null && c.nivel != null);
   const sueltas = celdas.filter((c) => c.rack == null || c.nivel == null);
@@ -42,6 +45,7 @@ export function MapaRacks({ celdas, existencias, color, inicial, puedeGestionar,
       className="celda"
       data-ocupada={c.estibas > 0}
       data-vence={c.vence_pronto}
+      data-caducado={c.caducado}
       data-activa={c.activo}
       aria-pressed={seleccion === c.codigo}
       aria-label={`${c.codigo}: ${c.estibas > 0 ? `${c.cantidad} unidades, ${c.contenido}` : "libre"}${c.activo ? "" : ", fuera de servicio"}`}
@@ -58,7 +62,8 @@ export function MapaRacks({ celdas, existencias, color, inicial, puedeGestionar,
         <div className="leyenda">
           <span><i style={{ background: color }} /> Ocupada</span>
           <span><i style={{ background: "#f4f7f9", border: "1px dashed #aebbc7" }} /> Libre</span>
-          <span><i style={{ background: "#fff", boxShadow: "0 0 0 2px var(--advertencia)" }} /> Lote vence en {diasAdvertencia} días o menos</span>
+          <span><i style={{ background: "#fff", boxShadow: "0 0 0 2px var(--advertencia)" }} /> FEFO: vence en {diasAdvertencia} días o menos</span>
+          <span><i style={{ background: "var(--caducados)" }} /> Caducado ({diasCaducado} días o menos)</span>
           <span><i style={{ background: "repeating-linear-gradient(45deg,#e6eaee 0 3px,#f4f7f9 3px 6px)" }} /> Fuera de servicio</span>
         </div>
 
@@ -94,14 +99,14 @@ export function MapaRacks({ celdas, existencias, color, inicial, puedeGestionar,
         {!celdaSel ? (
           <p className="secundario">Selecciona una posición para ver qué estiba contiene.</p>
         ) : (
-          <DetalleCelda celda={celdaSel} contenido={contenido} puedeGestionar={puedeGestionar} />
+          <DetalleCelda celda={celdaSel} contenido={contenido} puedeGestionar={puedeGestionar} puedeMover={puedeMover} />
         )}
       </aside>
     </div>
   );
 }
 
-function DetalleCelda({ celda, contenido, puedeGestionar }: { celda: CeldaMapa; contenido: Existencia[]; puedeGestionar: boolean }) {
+function DetalleCelda({ celda, contenido, puedeGestionar, puedeMover }: { celda: CeldaMapa; contenido: Existencia[]; puedeGestionar: boolean; puedeMover: boolean }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
@@ -129,18 +134,34 @@ function DetalleCelda({ celda, contenido, puedeGestionar }: { celda: CeldaMapa; 
         <dd>{celda.estibas} de {celda.capacidad_estibas} estibas</dd>
         {celda.nivel != null && (<><dt>Nivel</dt><dd>{celda.nivel} de 3</dd></>)}
       </dl>
-      {contenido.map((e) => (
-        <div key={e.id} style={{ borderTop: "1px solid var(--linea-suave)", paddingTop: 8 }}>
-          <strong className="codigo">{e.sku}</strong> {e.producto}
-          <dl>
-            <dt>Lote</dt><dd className="codigo">{e.lote}</dd>
-            <dt>Estiba</dt><dd className="codigo">{e.estiba_codigo || "—"}</dd>
-            <dt>Cantidad</dt><dd>{n(e.cantidad)}</dd>
-            <dt>Vence</dt><dd>{fecha(e.fecha_vencimiento)}</dd>
-            <dt>Orden de despacho</dt><dd>{e.orden_despacho}.º del producto</dd>
-          </dl>
-        </div>
-      ))}
+      {contenido.map((e) => {
+        const base = `sku=${e.sku}&lote=${encodeURIComponent(e.lote)}&origen=${e.ubicacion}&estiba=${encodeURIComponent(e.estiba_codigo)}&cantidad=${e.cantidad}`;
+        const caducadoFuera = e.estado_lote === "CADUCADO" && !e.en_caducados;
+        return (
+          <div key={e.id} className="tarjeta-estiba">
+            <div><strong className="codigo">{e.sku}</strong> {e.producto}</div>
+            <dl>
+              <dt>Lote</dt><dd className="codigo">{e.lote}</dd>
+              <dt>Estiba</dt><dd className="codigo">{e.estiba_codigo || "—"}</dd>
+              <dt>Cantidad</dt><dd>{n(e.cantidad)}</dd>
+              <dt>Vence</dt><dd>{fecha(e.fecha_vencimiento)} · {ETIQUETA.lote[e.estado_lote]}</dd>
+              <dt>Despacho</dt><dd>{e.orden_despacho ? `${e.orden_despacho}.º en la fila` : "No se despacha"}</dd>
+            </dl>
+            {puedeMover && (
+              <div className="fila">
+                {caducadoFuera ? (
+                  <Link className="boton" data-variante="critico" href={`/movimientos?nuevo=TRASLADO&${base}&destino=CAD`}>Llevar a caducados</Link>
+                ) : (
+                  <>
+                    <Link className="boton" data-variante="secundario" href={`/movimientos?nuevo=TRASLADO&${base}`}>Mover</Link>
+                    {e.estado_lote !== "CADUCADO" && <Link className="boton" data-variante="secundario" href={`/movimientos?nuevo=SALIDA&${base}`}>Despachar</Link>}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {puedeGestionar && (
         <div style={{ marginTop: 8 }}>
           <button className="boton" data-variante={celda.activo ? "peligro" : "secundario"} onClick={cambiarServicio} disabled={ocupado}>

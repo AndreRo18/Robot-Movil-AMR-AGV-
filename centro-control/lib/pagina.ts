@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { usuarioActual } from "./sesion";
 import { puede, type Permiso } from "./permisos";
 
-/** Usuario de la página actual (el layout ya garantiza que exista). */
+/** Usuario de la página actual, con su empresa activa (el layout ya garantiza que exista). */
 export async function usuarioDePagina() {
   const u = await usuarioActual();
   if (!u) redirect("/auth/login");
@@ -12,7 +12,6 @@ export async function usuarioDePagina() {
 
 type Busqueda = Record<string, string | string[] | undefined>;
 
-/** Aplana searchParams a string simples. */
 export function plano(sp: Busqueda): Record<string, string> {
   const r: Record<string, string> = {};
   for (const [k, v] of Object.entries(sp)) {

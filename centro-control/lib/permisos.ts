@@ -13,7 +13,8 @@ export type Permiso =
   | "catalogo:gestionar"
   | "ubicaciones:gestionar"
   | "usuarios:gestionar"
-  | "apikeys:gestionar";
+  | "apikeys:gestionar"
+  | "configuracion:gestionar";
 
 const MATRIZ: Record<Rol, readonly Permiso[]> = {
   admin: [
@@ -24,6 +25,7 @@ const MATRIZ: Record<Rol, readonly Permiso[]> = {
     "ubicaciones:gestionar",
     "usuarios:gestionar",
     "apikeys:gestionar",
+    "configuracion:gestionar",
   ],
   supervisor: [
     "inventario:leer",
@@ -50,7 +52,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
 };
 
 export const DESCRIPCION_ROL: Record<RolUsuario, string> = {
-  admin: "Todo, incluida la gestión de usuarios y claves de equipos",
+  admin: "Todo en su empresa: equipo, invitaciones, claves de equipos y parámetros",
   supervisor: "Catálogo, ubicaciones, ajustes de inventario y movimientos",
   operador: "Consulta y registra entradas, salidas y traslados",
   consulta: "Solo lectura del inventario, alertas e historial",

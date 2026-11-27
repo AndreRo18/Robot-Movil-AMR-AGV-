@@ -20,6 +20,7 @@ const SELECT_MOVIMIENTO = `
   LEFT JOIN api_keys ak    ON ak.id = m.api_key_id`;
 
 export type FiltrosMovimientos = {
+  empresa: number;
   pagina: number;
   por_pagina: number;
   tipo?: string;
@@ -32,6 +33,7 @@ export type FiltrosMovimientos = {
 
 export async function listar(f: FiltrosMovimientos) {
   const w = new Filtros()
+    .agregar("m.empresa_id = ?", f.empresa)
     .agregar("m.tipo = ?", f.tipo)
     .agregar("p.sku = ?", f.sku?.toUpperCase())
     .agregar("(uo.codigo = ? OR ud.codigo = ?)", f.ubicacion?.toUpperCase())
@@ -63,8 +65,8 @@ export async function listar(f: FiltrosMovimientos) {
   };
 }
 
-export async function obtener(id: string) {
-  return unaFila<Movimiento>(`${SELECT_MOVIMIENTO} WHERE m.id = $1`, [id]);
+export async function obtener(empresa: number, id: string) {
+  return unaFila<Movimiento>(`${SELECT_MOVIMIENTO} WHERE m.empresa_id = $1 AND m.id = $2`, [empresa, id]);
 }
 
 /** Resuelve códigos → ids y registra el movimiento en una sola transacción SQL. */
@@ -72,10 +74,10 @@ export async function registrar(m: MovimientoNuevo, actor: Actor) {
   const ref = await unaFila<{ producto_id: number | null; vida_util_dias: number | null; lote_id: number | null; origen_id: number | null; destino_id: number | null }>(
     `SELECT p.id AS producto_id, p.vida_util_dias,
             (SELECT l.id FROM lotes l WHERE l.producto_id = p.id AND l.codigo = $2) AS lote_id,
-            (SELECT id FROM ubicaciones WHERE codigo = $3) AS origen_id,
-            (SELECT id FROM ubicaciones WHERE codigo = $4) AS destino_id
-     FROM (SELECT 1) x LEFT JOIN productos p ON p.sku = $1 AND p.activo`,
-    [m.sku.toUpperCase(), m.lote, m.origen?.toUpperCase() ?? null, m.destino?.toUpperCase() ?? null],
+            (SELECT id FROM ubicaciones WHERE empresa_id = $5 AND codigo = $3) AS origen_id,
+            (SELECT id FROM ubicaciones WHERE empresa_id = $5 AND codigo = $4) AS destino_id
+     FROM (SELECT 1) x LEFT JOIN productos p ON p.sku = $1 AND p.activo AND p.empresa_id = $5`,
+    [m.sku.toUpperCase(), m.lote, m.origen?.toUpperCase() ?? null, m.destino?.toUpperCase() ?? null, actor.empresa.id],
   );
 
   if (!ref?.producto_id) throw noEncontrado(`El producto ${m.sku}`);
@@ -106,7 +108,7 @@ export async function registrar(m: MovimientoNuevo, actor: Actor) {
   }
 
   const fila = await unaFila<{ id: string }>(
-    `SELECT registrar_movimiento($1::tipo_movimiento, $2, $3, $4, $5, $6, $7, $8, $9::tipo_actor, $10, $11, $12)::text AS id`,
+    `SELECT registrar_movimiento($13, $1::tipo_movimiento, $2, $3, $4, $5, $6, $7, $8, $9::tipo_actor, $10, $11, $12)::text AS id`,
     [
       m.tipo,
       loteId,
@@ -120,7 +122,8 @@ export async function registrar(m: MovimientoNuevo, actor: Actor) {
       actor.tipo === "USUARIO" ? actor.id : null,
       actor.tipo === "ROBOT" ? actor.apiKeyId : null,
       actor.tipo === "ROBOT" ? (m.dispositivo ?? actor.dispositivo) : (m.dispositivo ?? null),
+      actor.empresa.id,
     ],
   );
-  return obtener(fila!.id);
+  return obtener(actor.empresa.id, fila!.id);
 }

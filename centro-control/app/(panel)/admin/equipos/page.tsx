@@ -5,24 +5,25 @@ import { fechaHora, hace } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso, Vacio } from "@/components/ui";
 import { FormEquipo, RevocarClave } from "@/components/Administracion";
 
-export const metadata: Metadata = { title: "Equipos y claves" };
+export const metadata: Metadata = { title: "Robots y claves" };
 
 export default async function Equipos() {
   const yo = await usuarioDePagina();
   if (!yo.puede("apikeys:gestionar")) return <SinAcceso />;
-  const claves = await listarApiKeys();
+  const claves = await listarApiKeys(yo.empresa.id);
 
   return (
     <>
       <Encabezado
-        titulo="Equipos y claves"
-        descripcion="El AMR, los AGV, el brazo clasificador y la estación de inventario se conectan a la API con una clave propia. Cada movimiento queda firmado con el equipo que lo hizo."
+        empresa={yo.empresa.nombre}
+        titulo="Robots y claves"
+        descripcion="El AMR, los AGV, el brazo clasificador y la estación de inventario se conectan a la API con una clave propia de esta empresa. Cada movimiento queda firmado con el equipo que lo hizo."
       />
       <div className="pila">
-        <Panel titulo="Nueva clave de equipo">
+        <Panel titulo="Nueva clave de equipo" icono="claves">
           <FormEquipo />
         </Panel>
-        <Panel titulo="Claves" sinCuerpo>
+        <Panel titulo="Claves de esta empresa" icono="robot" sinCuerpo>
           {claves.length === 0 ? (
             <Vacio titulo="Aún no hay equipos conectados">Crea una clave por cada robot o estación.</Vacio>
           ) : (

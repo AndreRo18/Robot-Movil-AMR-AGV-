@@ -130,10 +130,49 @@ export const ubicacionEdicion = z
   .refine((o) => Object.keys(o).length > 0, "No hay cambios");
 
 // --- Administración ----------------------------------------------------------
-export const usuarioEdicion = z
+export const miembroEdicion = z
   .object({ rol: z.enum(ROLES), activo: z.boolean() })
   .partial()
   .refine((o) => Object.keys(o).length > 0, "No hay cambios");
+
+const correo = z.string().trim().toLowerCase().email("Escribe un correo válido").max(200);
+
+export const invitacionNueva = z.object({
+  email: correo,
+  rol: z.enum(ROLES).default("operador"),
+});
+
+export const empresaNueva = z.object({
+  nombre: texto(120),
+  nit: textoOpcional(30),
+  sector: textoOpcional(60),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color en formato #RRGGBB").optional(),
+  bodega_estandar: z.boolean().default(true),
+  email_admin: correo.optional(),
+});
+
+export const empresaEdicion = z
+  .object({
+    nombre: texto(120),
+    nit: z.string().trim().max(30).nullable(),
+    sector: z.string().trim().max(60).nullable(),
+    activa: z.boolean(),
+  })
+  .partial()
+  .refine((o) => Object.keys(o).length > 0, "No hay cambios");
+
+export const cambioEmpresa = z.object({ empresa_id: z.coerce.number().int().positive() });
+
+export const configuracionEdicion = z
+  .object({
+    dias_alerta_vencimiento: z.coerce.number().int().min(1).max(730),
+    dias_fefo: z.coerce.number().int().min(1).max(365),
+    dias_caducado: z.coerce.number().int().min(0).max(180),
+  })
+  .refine((c) => c.dias_caducado < c.dias_fefo && c.dias_fefo <= c.dias_alerta_vencimiento, {
+    message: "Debe cumplirse: caducado < FEFO ≤ alerta",
+    path: ["dias_fefo"],
+  });
 
 export const apiKeyNueva = z.object({
   nombre: texto(80),

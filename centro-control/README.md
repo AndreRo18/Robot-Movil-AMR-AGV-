@@ -1,13 +1,13 @@
-# Centro de Control · Bodega de cadena de frío
+# Centro de Control · Bodegas de cadena de frío
 
-Backend de inventario y tablero web para la bodega donde operan el **AMR** (procesos: lleva estibas entre zonas), los **AGV** (almacenamiento por zona: congelados, refrigerados, secos), el **brazo clasificador** y la **estación de inventario**.
+Plataforma web para varias empresas clientes. Cada empresa tiene su bodega, su inventario por lote y ubicación, sus alertas, su historial, su equipo de personas y sus robots: el **AMR** de procesos, los **AGV** de almacenamiento, el **brazo clasificador** y la **estación de inventario**.
 
 | Capa | Tecnología | Dónde corre |
 |---|---|---|
-| Base de datos | PostgreSQL 16+ | Neon |
+| Base de datos | PostgreSQL 17 | Neon |
 | API REST + páginas | Next.js 16 (App Router, TypeScript) | Vercel |
-| Ingreso de personas | Auth0 (`@auth0/nextjs-auth0` v4) | Auth0 |
-| Ingreso de equipos | API keys propias (hash SHA-256) | Esta app |
+| Ingreso de personas | Auth0 (`@auth0/nextjs-auth0` v4) + invitaciones por correo | Auth0 |
+| Ingreso de equipos | API keys por empresa (hash SHA-256) | Esta app |
 
 ## Entornos
 
@@ -15,67 +15,76 @@ Backend de inventario y tablero web para la bodega donde operan el **AMR** (proc
 |---|---|
 | Producción | https://centro-control-bodega.vercel.app · estado: [`/api/v1/salud`](https://centro-control-bodega.vercel.app/api/v1/salud) |
 | Vercel | Proyecto `centro-control-bodega` (raíz `centro-control/`, región `iad1`); cada push a `main` despliega solo |
-| Neon | Proyecto `Centro Control Bodega` (AWS us-east-1, PostgreSQL 17, base `neondb`) |
+| Neon | Proyecto `Centro Control Bodega` (AWS us-east-1, base `neondb`) |
 | Auth0 | Aplicación `Centro de Control Bodega` (Regular Web Application) en el tenant `dev-qk3egsfuac48s21x` |
 
-Las credenciales viven solo en las variables de entorno de Vercel (marcadas como sensibles); nunca en el repositorio.
+Las credenciales viven solo en las variables de entorno de Vercel, marcadas como sensibles; nunca en el repositorio.
 
 ---
 
-## 1. Estructura del proyecto
+## 1. Cómo se usa
+
+**Varias empresas.** El administrador de la plataforma (correos en `ADMIN_EMAILS`) crea cada empresa cliente en *Administración › Empresas*. Opcionalmente le arma la bodega estándar (recepción, congelados, refrigerados, secos, puesto de caducados y 4 muelles) e invita a su primer administrador. Quien pertenece a varias empresas las cambia desde el selector de la barra lateral. Ninguna empresa ve los datos de otra.
+
+**Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app genera un enlace y abre el correo ya redactado (o permite copiar el enlace). Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
+
+**Vencimientos** (días que faltan para vencer; configurable por empresa en *Ajustes de vencimiento*):
+
+| Días | Estado | Qué hace el sistema |
+|---|---|---|
+| ≤ 90 | Aviso | Alerta informativa (3 meses) |
+| ≤ 30 | **FEFO** | Pasa al frente de la fila de despacho, ordenado por vencimiento |
+| ≤ 7 | **Caducado** | Deja de contar como disponible, no se despacha y debe ir al **puesto de caducados**. La base bloquea cualquier traslado a racks o muelles |
+
+Los caducados pendientes se ven en *Caducados* y en el tablero. El AGV los consulta en `GET /api/v1/caducados`. El botón **Trasladar al puesto de caducados** registra de una vez el traslado de todos a posiciones libres.
+
+## 2. Estructura del proyecto
 
 ```
 centro-control/
 ├── app/
 │   ├── page.tsx                 Pantalla de ingreso
-│   ├── (panel)/                 Páginas protegidas (requieren sesión)
-│   │   ├── tablero/             Indicadores, zonas, alertas, actividad
-│   │   ├── inventario/          Stock por producto y por lote/ubicación
-│   │   ├── ubicaciones/         Mapa de racks (3 niveles) por zona
-│   │   ├── alertas/             Mínimos, vencimientos, cadena de frío
-│   │   ├── movimientos/         Registrar + historial con filtros
-│   │   ├── productos/           Catálogo, mínimos y máximos
-│   │   └── admin/               Usuarios y roles · Equipos y claves
+│   ├── invitacion/[token]/      Página pública de una invitación
+│   ├── (panel)/                 Páginas con sesión y empresa activa
+│   │   ├── tablero/             Indicadores, acciones rápidas, zonas, alertas, actividad
+│   │   ├── inventario/          Por producto · por estiba en orden de despacho
+│   │   ├── ubicaciones/         Mapa de racks con acciones por estiba
+│   │   ├── movimientos/         Formulario guiado + historial
+│   │   ├── alertas/  caducados/ productos/
+│   │   └── admin/               equipo · equipos (robots) · ajustes · empresas
 │   └── api/v1/                  API REST (ver docs/api.md)
-├── components/                  Interfaz (servidor y cliente)
+├── components/                  Interfaz (Lateral, MapaRacks, FormMovimiento, …)
 ├── lib/
-│   ├── db.ts                    Cliente Neon + constructor de filtros seguros
-│   ├── auth0.ts · sesion.ts     Sesión de Auth0, API keys, actor actual
-│   ├── permisos.ts              Matriz rol → permisos (única fuente de verdad)
-│   ├── validacion.ts            Esquemas Zod de entrada
-│   ├── api.ts · errores.ts      Formato de respuesta y errores
-│   └── repos/                   Consultas SQL por dominio
+│   ├── sesion.ts                Auth0, invitaciones, empresa activa, API keys
+│   ├── permisos.ts              Matriz rol → permisos
+│   ├── validacion.ts            Esquemas Zod
+│   └── repos/                   Consultas SQL por dominio (todas filtradas por empresa)
 ├── db/
-│   ├── migrations/001_esquema.sql   Tablas, reglas de negocio, vistas
-│   ├── seed/demo.sql                Datos de demostración (avícola)
-│   └── pruebas/reglas_negocio.sql   Pruebas SQL (hacen ROLLBACK)
-├── pruebas/api/                 Pruebas de la API de punta a punta
-├── scripts/migrar.mjs           Aplica migraciones en Neon
-├── proxy.ts                     Auth0 + protección de páginas (Next 16)
-└── docs/api.md                  Referencia de la API
+│   ├── migrations/              001 esquema · 002 zona de caducados · 003 multiempresa y vencimientos
+│   ├── seed/demo.sql            Dos empresas de demostración
+│   └── pruebas/                 Reglas de negocio en SQL
+├── pruebas/api/                 API de punta a punta
+├── scripts/migrar.mjs           Aplica migraciones pendientes en Neon
+└── proxy.ts                     Auth0 + protección de páginas (Next 16)
 ```
 
-## 2. Modelo de datos
+## 3. Modelo de datos
 
 ```
-zonas ─┬─< ubicaciones ─┐
-       │                ├─< existencias >── lotes >── productos >── categorias
-       │                │        ▲
-       │                └─< movimientos (historial inmutable)
-usuarios ─< movimientos, auditoria
-api_keys ─< movimientos
+empresas ─┬─< membresias >── usuarios        (rol por empresa)
+          ├─< invitaciones                    (correo + rol + token)
+          ├─< zonas ─< ubicaciones ─┐
+          ├─< categorias ─< productos ─< lotes ─< existencias >─┘
+          ├─< movimientos (historial inmutable)
+          ├─< api_keys                        (un equipo pertenece a una empresa)
+          └─< configuracion                   (umbrales 90 / 30 / 7)
 ```
 
-Decisiones clave:
+- **Una sola puerta para cambiar el stock:** `registrar_movimiento(empresa, …)` valida, actualiza `existencias` y escribe el historial en una transacción. Verifica que el lote y las ubicaciones sean de la misma empresa.
+- **Reglas en la base:** cadena de frío, capacidad por posición, stock suficiente, caducados solo al puesto de caducados e historial inmutable.
+- **Vistas:** `v_existencias` (estado del lote y orden de despacho), `v_stock_producto` (disponible, FEFO y caducado por producto), `v_ocupacion_zona` y `v_alertas`. Todas exponen `empresa_id`.
 
-- **Una sola puerta para cambiar el stock:** la función `registrar_movimiento()` valida, actualiza `existencias` y escribe el historial **en la misma transacción**. El stock y el historial no pueden desincronizarse.
-- **Cadena de frío en la base de datos:** un producto congelado no puede entrar a refrigerados ni a secos (`ZONA_INCOMPATIBLE`). Recepción y despacho aceptan todo porque son zonas de paso.
-- **Capacidad física:** cada posición de rack admite 1 estiba; los buffers de la estación, 2; cada muelle, 4.
-- **FIFO → FEFO:** la vista `v_existencias` numera las estibas en orden de despacho (primero la que entró antes; a igual fecha, la que vence antes). El endpoint `/despacho/sugerencia` le dice al AGV qué recoger.
-- **Alertas en vivo:** `v_alertas` se calcula desde el stock, así que una alerta desaparece sola cuando se corrige la causa. Vencimientos: un lote empieza a alertar **90 días (3 meses)** antes de vencer como *informativa*, pasa a *advertencia* a los 30 días y a *crítica* cuando vence. Ambos umbrales se ajustan en la tabla `configuracion` sin desplegar código.
-- **Historial inmutable:** un trigger bloquea cualquier UPDATE o DELETE sobre `movimientos`. Los errores se corrigen con un AJUSTE con motivo.
-
-## 3. Roles
+## 4. Roles
 
 | Permiso | Admin | Supervisor | Operador | Consulta | Equipo (API key) |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -83,77 +92,49 @@ Decisiones clave:
 | Registrar entradas, salidas, traslados | ✓ | ✓ | ✓ | | ✓ |
 | Ajustes de inventario | ✓ | ✓ | | | |
 | Catálogo y ubicaciones | ✓ | ✓ | | | |
-| Usuarios, roles y claves de equipos | ✓ | | | | |
+| Equipo, invitaciones, claves y umbrales | ✓ | | | | |
 
-La identidad la da Auth0; **el rol vive en la base de datos** y se cambia desde *Administración › Usuarios y roles*. Quien entra por primera vez queda como **Consulta**, salvo los correos listados en `ADMIN_EMAILS`, que entran como **Admin**. No se puede quitar el último administrador ni degradarse a uno mismo.
+El **administrador de la plataforma** entra a todas las empresas como admin y es el único que crea o suspende empresas. Ese rol solo se otorga con un correo verificado que esté en `ADMIN_EMAILS`. Una empresa siempre conserva al menos un administrador.
 
-## 4. Puesta en marcha
-
-### 4.1 Neon (base de datos)
-
-1. Crea un proyecto en [neon.tech](https://neon.tech) (región `us-east` es la más cercana a Vercel por defecto).
-2. Copia la cadena **Pooled connection** → será `DATABASE_URL`.
-3. *(Opcional pero recomendado)* crea una rama `desarrollo` para trabajar sin tocar producción.
-
-### 4.2 Auth0 (ingreso)
-
-1. *Applications › Create Application › Regular Web Application*.
-2. En **Settings** configura (agrega también tu dominio de Vercel cuando lo tengas):
-   - Allowed Callback URLs: `http://localhost:3000/auth/callback, https://TU-APP.vercel.app/auth/callback`
-   - Allowed Logout URLs: `http://localhost:3000, https://TU-APP.vercel.app`
-   - Allowed Web Origins: `http://localhost:3000, https://TU-APP.vercel.app`
-3. Copia Domain, Client ID y Client Secret.
-4. Recomendado: en *Authentication › Database* desactiva el registro libre (*Disable Sign Ups*) e invita a los usuarios, o conecta el Google Workspace / Microsoft de la empresa.
-
-### 4.3 Local
+## 5. Puesta en marcha local
 
 ```bash
 cp .env.example .env.local      # completa las variables
 npm install
-npm run db:demo                 # crea el esquema y carga datos demo
+npm run db:demo                 # migraciones 001–003 + datos demo
 npm run dev                     # http://localhost:3000
 ```
 
-Para producción sin datos de ejemplo usa `npm run db:migrar`. Luego crea las zonas y ubicaciones reales (con SQL o con `POST /api/v1/ubicaciones`).
-
-### 4.4 Vercel (publicación)
-
-1. Sube el proyecto a GitHub e impórtalo en Vercel (detecta Next.js solo).
-2. En *Settings › Environment Variables* agrega: `DATABASE_URL`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET` (genera uno distinto para producción con `openssl rand -hex 32`), `APP_BASE_URL` (tu dominio de producción) y `ADMIN_EMAILS`.
-3. Despliega. Verifica `https://TU-APP.vercel.app/api/v1/salud` → `{"estado":"ok"}`.
-4. Opcional: instala la integración de Neon desde el Marketplace de Vercel para que cada *preview* use su propia rama de base de datos.
-
-## 5. Conectar los equipos
-
-1. Un admin crea una clave por equipo en *Administración › Equipos y claves* (ej. `AMR-01`, `AGV-CG-01`, `BRAZO-01`, `ESTACION-01`). La clave completa se muestra una sola vez.
-2. El equipo la envía en cada petición:
-
-```bash
-curl -X POST https://TU-APP.vercel.app/api/v1/movimientos \
-  -H "Authorization: Bearer ccb_xxxxxxxx" \
-  -H "Content-Type: application/json" \
-  -d '{"tipo":"TRASLADO","sku":"CG-MUS","lote":"L261127-A","origen":"REC-B01","destino":"CG-R04-N3-P05","cantidad":40,"estiba":"EST-90001"}'
-```
-
-Cada movimiento queda firmado con el equipo. Revocar una clave detiene al equipo de inmediato. Detalle de todos los endpoints en [`docs/api.md`](docs/api.md).
+En producción usa `npm run db:migrar`: aplica solo las migraciones pendientes y las registra en `_migraciones`.
 
 ## 6. Pruebas
 
 ```bash
-# Reglas de negocio en SQL (sobre una base con esquema + demo; no deja cambios)
-npm run db:pruebas
+npm run db:pruebas              # 16 pruebas de reglas de negocio (no dejan cambios)
 
-# API de punta a punta (necesita psql y una base PostgreSQL desechable, recién cargada)
 createdb cc_pruebas
-psql cc_pruebas -f db/migrations/001_esquema.sql -f db/seed/demo.sql
-PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api
+for f in db/migrations/*.sql db/seed/demo.sql; do psql cc_pruebas -f "$f"; done
+PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 38 pruebas de API
 ```
 
-La prueba de API recorre 32 casos: autenticación, roles, el AMR con su clave, cadena de frío, stock insuficiente, validaciones, alertas que se resuelven solas, sugerencia FIFO/FEFO, paginación, catálogo y revocación de claves.
+GitHub Actions corre ambas en cada cambio de `centro-control/`.
 
-## 7. Próximos pasos sugeridos
+## 7. Conectar los robots
 
-- Lecturas de temperatura por zona (tabla `lecturas_temperatura` + alerta si sale de rango).
-- Tiempo real en el tablero (Server-Sent Events o polling cada 15 s).
-- Órdenes de despacho que asignen tareas al AGV y al AMR.
-- Exportar inventario e historial a Excel.
+Un admin crea una clave por equipo en *Robots y claves*. La clave queda atada a la empresa activa. El equipo la envía en cada petición:
+
+```bash
+curl -X POST https://centro-control-bodega.vercel.app/api/v1/movimientos \
+  -H "Authorization: Bearer ccb_xxxxxxxx" -H "Content-Type: application/json" \
+  -d '{"tipo":"TRASLADO","sku":"CG-MUS","lote":"L261127-A","origen":"REC-B01","destino":"CG-R04-N3-P05","cantidad":40,"estiba":"EST-90001"}'
+```
+
+Referencia completa: [`docs/api.md`](docs/api.md).
+
+## 8. Próximos pasos sugeridos
+
+- Envío automático de invitaciones desde un servicio de correo (por ejemplo Resend). Hoy el correo se abre redactado en el programa de quien invita.
+- Lecturas de temperatura por zona.
+- Tablero en tiempo real.
+- Órdenes de despacho con tareas para el AGV y el AMR.
+- Exportación a Excel.

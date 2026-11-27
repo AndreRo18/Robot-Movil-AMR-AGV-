@@ -17,7 +17,12 @@ export default async function Movimientos({ searchParams }: Props) {
   const usuario = await usuarioDePagina();
   const f = filtrosMovimientos.safeParse(sp);
   const filtros = f.success ? f.data : filtrosMovimientos.parse({});
-  const [{ filas, meta }, productos] = await Promise.all([listar(filtros), listarProductos()]);
+  const [{ filas, meta }, productos] = await Promise.all([
+    listar({ ...filtros, empresa: usuario.empresa.id }),
+    listarProductos(usuario.empresa.id),
+  ]);
+  const inicial = { tipo: sp.nuevo, sku: sp.sku, lote: sp.lote, origen: sp.origen, destino: sp.destino, estiba: sp.estiba, cantidad: sp.cantidad };
+  const hayPrefill = Boolean(sp.nuevo || sp.origen);
 
   const enlacePagina = (p: number) => {
     const q = new URLSearchParams({ ...sp, pagina: String(p) });
@@ -27,20 +32,23 @@ export default async function Movimientos({ searchParams }: Props) {
   return (
     <>
       <Encabezado
+        empresa={usuario.empresa.nombre}
         titulo="Movimientos"
-        descripcion="Historial completo e inmutable: cada cambio de inventario queda con quién lo hizo, con qué equipo y cuándo."
+        descripcion="Registra en tres pasos: tipo, producto y ubicación. El historial es inmutable y guarda quién lo hizo, con qué equipo y cuándo."
       />
       <div className="pila">
         {usuario.puede("movimientos:registrar") && (
-          <Panel titulo="Registrar movimiento">
+          <Panel titulo="Registrar movimiento" icono="movimientos">
             <FormMovimiento
+              key={hayPrefill ? JSON.stringify(inicial) : "nuevo"}
               productos={productos.map((p) => ({ sku: p.sku, nombre: p.nombre }))}
               puedeAjustar={usuario.puede("movimientos:ajustar")}
+              inicial={inicial}
             />
           </Panel>
         )}
 
-        <Panel titulo="Historial" extra={<span className="chico secundario">{n(meta.total)} registros</span>} sinCuerpo>
+        <Panel titulo="Historial" icono="reloj" extra={<span className="chico secundario">{n(meta.total)} registros</span>} sinCuerpo>
           <form className="filtros" method="get">
             <label className="campo">
               <span>Tipo</span>
@@ -54,7 +62,7 @@ export default async function Movimientos({ searchParams }: Props) {
             <label className="campo"><span>Equipo</span><input name="dispositivo" defaultValue={sp.dispositivo} placeholder="AMR-01" /></label>
             <label className="campo"><span>Desde</span><input type="date" name="desde" defaultValue={sp.desde} /></label>
             <label className="campo"><span>Hasta</span><input type="date" name="hasta" defaultValue={sp.hasta} /></label>
-            <button className="boton" type="submit">Filtrar</button>
+            <button className="boton" type="submit" data-variante="secundario">Filtrar</button>
             <Link className="chico" href="/movimientos">Quitar filtros</Link>
           </form>
 
