@@ -1,0 +1,46 @@
+name: Centro de control
+
+on:
+  push:
+    branches: [main]
+    paths: ["centro-control/**", ".github/workflows/centro-control.yml"]
+  pull_request:
+    paths: ["centro-control/**", ".github/workflows/centro-control.yml"]
+
+defaults:
+  run:
+    working-directory: centro-control
+
+jobs:
+  pruebas:
+    name: Tipos, reglas SQL y API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cc_pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGURL: postgresql://postgres:postgres@localhost:5432/cc_pruebas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Revisión de tipos
+        run: npx tsc --noEmit
+      - name: Esquema y datos demo
+        run: |
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f db/migrations/001_esquema.sql
+          psql "$PGURL" -v ON_ERROR_STOP=1 -q -f db/seed/demo.sql
+      - name: Reglas de negocio (SQL)
+        run: psql "$PGURL" -v ON_ERROR_STOP=1 -f db/pruebas/reglas_negocio.sql
+      - name: API de punta a punta
+        run: PRUEBAS_DB_URL="$PGURL" DATABASE_URL=no-usada npm run prueba:api

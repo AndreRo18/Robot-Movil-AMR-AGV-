@@ -1,0 +1,38 @@
+import { redirect } from "next/navigation";
+import { auth0 } from "@/lib/auth0";
+
+const FLUJO = [
+  { color: "var(--proceso)", titulo: "Recepción", texto: "El brazo clasifica por zona y categoría" },
+  { color: "var(--congelado)", titulo: "Congelados", texto: "−25 a −18 °C" },
+  { color: "var(--refrigerado)", titulo: "Refrigerados", texto: "0 a 4 °C" },
+  { color: "var(--seco)", titulo: "Secos", texto: "Insumos y empaque" },
+  { color: "var(--despacho)", titulo: "Despacho", texto: "Cuatro muelles" },
+];
+
+export default async function Inicio() {
+  if (await auth0.getSession()) redirect("/tablero");
+
+  return (
+    <main className="ingreso">
+      <section className="ingreso-arte">
+        <div>
+          <h1>Centro de control de la bodega de frío</h1>
+          <p>Stock por lote y ubicación, alertas de mínimos y vencimientos, y el historial de cada estiba que mueven el AMR, los AGV y el brazo clasificador.</p>
+        </div>
+        <ol className="ingreso-flujo" aria-label="Recorrido de la mercancía">
+          {FLUJO.map((f) => (
+            <li key={f.titulo} style={{ ["--color-zona" as string]: f.color }}>
+              <strong>{f.titulo}</strong>
+              {f.texto}
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="ingreso-acceso">
+        <h2>Ingresa con tu cuenta de la empresa</h2>
+        <p className="secundario">El acceso lo gestiona el administrador. Si es tu primera vez, entrarás con rol de consulta hasta que te asignen uno.</p>
+        <a className="boton" href="/auth/login?returnTo=/tablero">Ingresar</a>
+      </section>
+    </main>
+  );
+}
