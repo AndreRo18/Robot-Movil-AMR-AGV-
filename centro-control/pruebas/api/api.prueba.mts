@@ -13,6 +13,7 @@ import * as invitaciones from "@/app/api/v1/invitaciones/route";
 import * as empresas from "@/app/api/v1/empresas/route";
 import * as cambiarEmpresa from "@/app/api/v1/sesion/empresa/route";
 import * as productos from "@/app/api/v1/productos/route";
+import * as producto from "@/app/api/v1/productos/[id]/route";
 import * as sugerencia from "@/app/api/v1/despacho/sugerencia/route";
 import * as caducados from "@/app/api/v1/caducados/route";
 import * as trasladar from "@/app/api/v1/caducados/trasladar/route";
@@ -181,6 +182,18 @@ espera("crear producto en la empresa activa", r.estado === 201 && r.json.data.sk
 g.__cookies = { ccb_empresa: String(lacteos) };
 r = await llamar(productos.POST, "POST", "/productos", { cuerpo: { sku: "cg-pec", nombre: "Otro", clase_temperatura: "CONGELADO" } });
 espera("el mismo SKU puede existir en otra empresa", r.estado === 201, r);
+
+// --- Vencimiento por producto ------------------------------------------------------------------
+g.__cookies = { ccb_empresa: String(avicola) };
+r = await llamar(productos.POST, "POST", "/productos", { cuerpo: { sku: "cg-cad", nombre: "Cadera congelada", clase_temperatura: "CONGELADO", dias_alerta_vencimiento: 120, dias_fefo: 60, dias_caducado: 15 } });
+espera("producto con vencimiento propio (120/60/15)", r.estado === 201 && r.json.data.alerta_efectiva === 120 && r.json.data.fefo_efectivo === 60 && r.json.data.caducado_efectivo === 15, r.json.data);
+const cadId = r.json.data.id;
+r = await llamar(producto.PATCH, "PATCH", `/productos/${cadId}`, { cuerpo: { dias_caducado: 70 }, params: { id: String(cadId) } });
+espera("vencimiento propio incoherente → 422 UMBRALES_INVALIDOS", r.estado === 422 && r.json.error.codigo === "UMBRALES_INVALIDOS", r);
+r = await llamar(producto.PATCH, "PATCH", `/productos/${cadId}`, { cuerpo: { dias_alerta_vencimiento: null, dias_fefo: null, dias_caducado: null }, params: { id: String(cadId) } });
+espera("vaciar el vencimiento propio vuelve a los días de la empresa", r.estado === 200 && r.json.data.dias_fefo === null && r.json.data.fefo_efectivo === 30 && r.json.data.caducado_efectivo === 7, r.json.data);
+r = await llamar(producto.PATCH, "PATCH", `/productos/${cadId}`, { cuerpo: { dias_fefo: 45 }, params: { id: String(cadId) } });
+espera("cambiar solo el FEFO del producto", r.estado === 200 && r.json.data.fefo_efectivo === 45 && r.json.data.alerta_efectiva === 90, r.json.data);
 
 g.__cookies = { ccb_empresa: String(avicola) };
 r = await llamar(miembro.PATCH, "PATCH", `/miembros/${anaId}`, { cuerpo: { rol: "supervisor" }, params: { id: String(anaId) } });

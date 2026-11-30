@@ -28,13 +28,15 @@ Las credenciales viven solo en las variables de entorno de Vercel, marcadas como
 
 **Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app **envía el correo de invitación desde Gmail** con un botón para aceptar; también se puede reenviar o copiar el enlace. Si el envío no está configurado o falla, la pantalla lo indica y ofrece el enlace para compartirlo a mano. Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
 
-**Vencimientos** (días que faltan para vencer; configurable por empresa en *Ajustes de vencimiento*):
+**Vencimientos** (días que faltan para vencer). Cada empresa fija sus días en *Ajustes de vencimiento* y **cada producto puede tener los suyos** en *Productos › Configurar*; si un producto no los tiene, usa los de la empresa:
 
 | Días | Estado | Qué hace el sistema |
 |---|---|---|
 | ≤ 90 | Aviso | Alerta informativa (3 meses) |
 | ≤ 30 | **FEFO** | Pasa al frente de la fila de despacho, ordenado por vencimiento |
 | ≤ 7 | **Caducado** | Deja de contar como disponible, no se despacha y debe ir al **puesto de caducados**. La base bloquea cualquier traslado a racks o muelles |
+
+Ejemplo: las alas congeladas pueden avisar a 120 días, pasar a FEFO a 60 y caducar a 15, mientras la salchicha refrigerada sigue con 90 · 30 · 7. La base exige que en cada producto se cumpla caducado < FEFO ≤ alerta.
 
 Los caducados pendientes se ven en *Caducados* y en el tablero. El AGV los consulta en `GET /api/v1/caducados`. El botón **Trasladar al puesto de caducados** registra de una vez el traslado de todos a posiciones libres.
 
@@ -60,7 +62,7 @@ centro-control/
 │   ├── validacion.ts            Esquemas Zod
 │   └── repos/                   Consultas SQL por dominio (todas filtradas por empresa)
 ├── db/
-│   ├── migrations/              001 esquema · 002 zona de caducados · 003 multiempresa y vencimientos
+│   ├── migrations/              001 esquema · 002 zona de caducados · 003 multiempresa y vencimientos · 004 vencimiento por producto
 │   ├── seed/demo.sql            Dos empresas de demostración
 │   └── pruebas/                 Reglas de negocio en SQL
 ├── pruebas/api/                 API de punta a punta

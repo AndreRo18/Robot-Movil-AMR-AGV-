@@ -124,4 +124,40 @@ SELECT pg_temp.espera_error($q$
   FROM v_existencias ve WHERE ve.en_caducados LIMIT 1
 $q$, 'LOTE_CADUCADO');
 
+-- Vencimiento por producto: cada producto puede tener sus propios umbrales
+DO $$
+DECLARE
+  v_emp int := pg_temp.emp('avicola-demo');
+  v_ala int := (SELECT id FROM productos WHERE empresa_id = v_emp AND sku = 'CG-ALA');
+BEGIN
+  -- Con los umbrales de la empresa (90/30/7), el lote de CG-ALA a 75 días es VIGENTE con alerta informativa
+  ASSERT (SELECT bool_and(estado_lote = 'VIGENTE') FROM v_existencias WHERE producto_id = v_ala AND dias_para_vencer = 75),
+    'CG-ALA a 75 días debería estar vigente';
+
+  -- Umbrales propios: FEFO a 80 días → el mismo lote pasa a FEFO
+  UPDATE productos SET dias_alerta_vencimiento = 120, dias_fefo = 80 WHERE id = v_ala;
+  ASSERT (SELECT bool_and(estado_lote = 'FEFO') FROM v_existencias WHERE producto_id = v_ala AND dias_para_vencer = 75),
+    'con FEFO propio de 80 días, el lote a 75 días debe ser FEFO';
+  ASSERT EXISTS (SELECT 1 FROM v_alertas WHERE empresa_id = v_emp AND sku = 'CG-ALA' AND tipo = 'FEFO'), 'falta alerta FEFO propia de CG-ALA';
+  -- Otro producto de la empresa sigue con 30 días
+  ASSERT umbral_producto((SELECT id FROM productos WHERE empresa_id = v_emp AND sku = 'RF-SAL'), 'dias_fefo', 30) = 30,
+    'RF-SAL debería seguir con el FEFO de la empresa';
+
+  -- Caducado propio de 76 días → el lote queda caducado y fuera del disponible
+  UPDATE productos SET dias_caducado = 76 WHERE id = v_ala;
+  ASSERT (SELECT bool_and(estado_lote = 'CADUCADO') FROM v_existencias WHERE producto_id = v_ala AND dias_para_vencer = 75),
+    'con caducado propio de 76 días, el lote a 75 días debe estar caducado';
+
+  -- Volver a vacío → usa de nuevo los de la empresa
+  UPDATE productos SET dias_alerta_vencimiento = NULL, dias_fefo = NULL, dias_caducado = NULL WHERE id = v_ala;
+  ASSERT umbral_producto(v_ala, 'dias_fefo', 30) = 30, 'al vaciarlo debe volver al FEFO de la empresa';
+  RAISE NOTICE 'ok  vencimiento configurable por producto';
+END;
+$$;
+
+-- Los umbrales propios deben respetar caducado < FEFO ≤ alerta
+SELECT pg_temp.espera_error($q$
+  UPDATE productos SET dias_caducado = 40 WHERE sku = 'CG-ALA' AND empresa_id = pg_temp.emp('avicola-demo')
+$q$, 'UMBRALES_INVALIDOS');
+
 ROLLBACK;

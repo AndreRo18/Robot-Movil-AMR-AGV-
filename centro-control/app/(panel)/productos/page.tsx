@@ -1,37 +1,48 @@
 import type { Metadata } from "next";
 import { listarCategorias, listarProductos } from "@/lib/repos/catalogo";
+import { umbralesVencimiento } from "@/lib/repos/inventario";
 import { usuarioDePagina } from "@/lib/pagina";
 import { ETIQUETA, n } from "@/lib/formato";
 import { Clase, Encabezado, Insignia, Panel } from "@/components/ui";
-import { EditorLimites, FormProducto } from "@/components/Catalogo";
+import { EditorLimites, EditorVencimiento, FormProducto } from "@/components/Catalogo";
 
 export const metadata: Metadata = { title: "Productos" };
 
 export default async function Productos() {
   const usuario = await usuarioDePagina();
   const gestiona = usuario.puede("catalogo:gestionar");
-  const [productos, categorias] = await Promise.all([listarProductos(usuario.empresa.id, gestiona), listarCategorias(usuario.empresa.id)]);
+  const [productos, categorias, empresa] = await Promise.all([
+    listarProductos(usuario.empresa.id, gestiona),
+    listarCategorias(usuario.empresa.id),
+    umbralesVencimiento(usuario.empresa.id),
+  ]);
 
   return (
     <>
       <Encabezado
         empresa={usuario.empresa.nombre}
         titulo="Productos"
-        descripcion="Catálogo de referencias. La clase de temperatura define en qué zonas se puede guardar cada producto; los mínimos y máximos alimentan las alertas."
+        descripcion="Catálogo de referencias. La clase de temperatura define en qué zonas se puede guardar cada producto; los mínimos y máximos alimentan las alertas, y el vencimiento de cada producto decide cuándo avisa, cuándo pasa a FEFO y cuándo queda caducado."
       />
       <div className="pila">
         {gestiona && (
           <Panel titulo="Nuevo producto" icono="mas">
-            <FormProducto categorias={categorias} />
+            <FormProducto categorias={categorias} empresa={empresa} />
           </Panel>
         )}
+        <div className="aviso" data-tono="info">
+          La empresa usa <b>{empresa.alerta}</b> días de alerta, <b>{empresa.fefo}</b> de FEFO y <b>{empresa.caducado}</b> de caducado.
+          {gestiona ? " Pulsa «Configurar» en un producto para darle sus propios días; " : " Algunos productos pueden tener sus propios días; "}
+          los productos marcados «Propio» no siguen los de la empresa.
+        </div>
         <Panel titulo="Catálogo" icono="productos" extra={<span className="chico secundario">{productos.length} referencias</span>} sinCuerpo>
           <div className="tabla-marco">
             <table className="tabla">
               <thead>
                 <tr>
                   <th>SKU</th><th>Nombre</th><th>Categoría</th><th>Temperatura</th><th>Unidad</th>
-                  <th className="num">Peso</th><th className="num">Vida útil</th>
+                  <th className="num">Peso</th>
+                  <th>Vencimiento <span className="secundario chico">alerta · FEFO · caducado</span></th>
                   <th>{gestiona ? "Mínimo · máximo" : "Mín. / Máx."}</th>
                 </tr>
               </thead>
@@ -44,7 +55,10 @@ export default async function Productos() {
                     <td><Clase clase={p.clase_temperatura} /></td>
                     <td>{ETIQUETA.unidad[p.unidad]}</td>
                     <td className="num">{p.peso_unidad_kg} kg</td>
-                    <td className="num">{p.vida_util_dias ? `${p.vida_util_dias} días` : "—"}</td>
+                    <td>
+                      <EditorVencimiento producto={p} empresa={empresa} editable={gestiona} />
+                      {p.vida_util_dias && <div className="chico secundario">Vida útil {p.vida_util_dias} días</div>}
+                    </td>
                     <td>
                       {gestiona
                         ? <EditorLimites producto={p} />

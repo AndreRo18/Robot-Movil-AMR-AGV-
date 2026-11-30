@@ -58,7 +58,7 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | GET | `/zonas` | — | Zonas con ocupación |
 | GET | `/zonas/{codigo}/mapa` | — | Celdas rack × nivel × posición |
 | GET | `/ubicaciones` | `zona`, `tipo`, `libres=true` | Ubicaciones; `libres` = con espacio |
-| GET | `/productos` | `inactivos=true` | Catálogo |
+| GET | `/productos` | `inactivos=true` | Catálogo, con el vencimiento propio (`dias_*`, `null` = de la empresa) y el efectivo (`alerta_efectiva`, `fefo_efectivo`, `caducado_efectivo`) |
 | GET | `/productos/{id}` | — | Un producto |
 | GET | `/categorias` | — | Categorías |
 | GET | `/lotes` | `sku` | Lotes con cantidad en bodega |
@@ -104,7 +104,7 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | POST | `/productos` | `catalogo:gestionar` | Crear producto |
-| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, mínimos/máximos, vida útil, activo |
+| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, mínimos/máximos, vida útil, activo y vencimiento propio: `dias_alerta_vencimiento`, `dias_fefo`, `dias_caducado` (`null` = usar los de la empresa). Debe cumplirse caducado < FEFO ≤ alerta; si no, `422 UMBRALES_INVALIDOS` |
 | POST | `/ubicaciones` | `ubicaciones:gestionar` | Crear ubicación |
 | PATCH | `/ubicaciones/{id}` | `ubicaciones:gestionar` | Capacidad o fuera de servicio |
 | GET | `/miembros` | `usuarios:gestionar` | Personas de la empresa |

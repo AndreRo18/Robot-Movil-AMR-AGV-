@@ -60,6 +60,14 @@ export const filtrosMovimientos = paginacion.extend({
 });
 
 // --- Catálogo ----------------------------------------------------------------
+// Vencimiento propio de un producto (opcional). Vacío = usa el de la empresa.
+// La regla «caducado < FEFO ≤ alerta» se revisa en la base con los valores efectivos.
+const umbralesProducto = {
+  dias_alerta_vencimiento: z.coerce.number().int().min(1, "Mínimo 1 día").max(730, "Máximo 730 días").optional(),
+  dias_fefo: z.coerce.number().int().min(1, "Mínimo 1 día").max(365, "Máximo 365 días").optional(),
+  dias_caducado: z.coerce.number().int().min(0, "No puede ser negativo").max(180, "Máximo 180 días").optional(),
+};
+
 export const productoNuevo = z
   .object({
     sku: texto(40).transform((s) => s.toUpperCase()),
@@ -71,6 +79,7 @@ export const productoNuevo = z
     vida_util_dias: z.coerce.number().int().positive().optional(),
     stock_minimo: z.coerce.number().int().min(0).default(0),
     stock_maximo: z.coerce.number().int().min(0).optional(),
+    ...umbralesProducto,
   })
   .refine((p) => p.stock_maximo === undefined || p.stock_maximo >= p.stock_minimo, {
     path: ["stock_maximo"],
@@ -86,6 +95,9 @@ export const productoEdicion = z
     stock_minimo: z.coerce.number().int().min(0),
     stock_maximo: z.coerce.number().int().min(0).nullable(),
     activo: z.boolean(),
+    dias_alerta_vencimiento: umbralesProducto.dias_alerta_vencimiento.nullable(),
+    dias_fefo: umbralesProducto.dias_fefo.nullable(),
+    dias_caducado: umbralesProducto.dias_caducado.nullable(),
   })
   .partial()
   .refine((o) => Object.keys(o).length > 0, "No hay cambios");

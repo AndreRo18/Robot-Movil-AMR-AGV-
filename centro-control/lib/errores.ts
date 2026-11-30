@@ -31,6 +31,7 @@ const ESTADO_POR_CODIGO: Record<string, number> = {
   HISTORIAL_INMUTABLE: 409,
   LOTE_CADUCADO: 409,
   CADUCADOS_LLENO: 409,
+  UMBRALES_INVALIDOS: 422,
 };
 
 /** Convierte errores de PostgreSQL en ErrorApi cuando se reconocen. */

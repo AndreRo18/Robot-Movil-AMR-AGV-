@@ -84,8 +84,8 @@ export async function mapaZona(empresa: number, zonaCodigo: string) {
             count(DISTINCT e.estiba_codigo)::int AS estibas,
             coalesce(sum(e.cantidad), 0)::int     AS cantidad,
             string_agg(DISTINCT p.sku || ' · ' || l.codigo, ', ') AS contenido,
-            coalesce(bool_or(estado_lote(u.empresa_id, l.fecha_vencimiento) = 'FEFO'), false)     AS vence_pronto,
-            coalesce(bool_or(estado_lote(u.empresa_id, l.fecha_vencimiento) = 'CADUCADO'), false) AS caducado
+            coalesce(bool_or(estado_lote_producto(p.id, l.fecha_vencimiento) = 'FEFO'), false)     AS vence_pronto,
+            coalesce(bool_or(estado_lote_producto(p.id, l.fecha_vencimiento) = 'CADUCADO'), false) AS caducado
      FROM ubicaciones u
      JOIN zonas z ON z.id = u.zona_id
      LEFT JOIN existencias e ON e.ubicacion_id = u.id

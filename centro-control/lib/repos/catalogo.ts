@@ -16,11 +16,23 @@ export type Producto = {
   stock_minimo: number;
   stock_maximo: number | null;
   activo: boolean;
+  /** Umbrales propios del producto; null = usa el de la empresa. */
+  dias_alerta_vencimiento: number | null;
+  dias_fefo: number | null;
+  dias_caducado: number | null;
+  /** Umbrales que realmente se aplican (propios o de la empresa). */
+  alerta_efectiva: number;
+  fefo_efectivo: number;
+  caducado_efectivo: number;
 };
 
 const SELECT_PRODUCTO = `
   SELECT p.id, p.sku, p.nombre, p.categoria_id, c.nombre AS categoria, p.clase_temperatura, p.unidad,
-         p.peso_unidad_kg::float8, p.vida_util_dias, p.stock_minimo, p.stock_maximo, p.activo
+         p.peso_unidad_kg::float8, p.vida_util_dias, p.stock_minimo, p.stock_maximo, p.activo,
+         p.dias_alerta_vencimiento, p.dias_fefo, p.dias_caducado,
+         umbral_producto(p.id, 'dias_alerta_vencimiento', 90) AS alerta_efectiva,
+         umbral_producto(p.id, 'dias_fefo', 30)               AS fefo_efectivo,
+         umbral_producto(p.id, 'dias_caducado', 7)            AS caducado_efectivo
   FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id`;
 
 export async function listarProductos(empresa: number, incluirInactivos = false) {
@@ -39,20 +51,24 @@ export async function crearProducto(
   d: {
     sku: string; nombre: string; categoria_id?: number; clase_temperatura: string; unidad: string;
     peso_unidad_kg: number; vida_util_dias?: number; stock_minimo: number; stock_maximo?: number;
+    dias_alerta_vencimiento?: number; dias_fefo?: number; dias_caducado?: number;
   },
   usuarioId: number,
 ) {
   const fila = await unaFila<{ id: number }>(
-    `INSERT INTO productos (empresa_id, sku, nombre, categoria_id, clase_temperatura, unidad, peso_unidad_kg, vida_util_dias, stock_minimo, stock_maximo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    `INSERT INTO productos (empresa_id, sku, nombre, categoria_id, clase_temperatura, unidad, peso_unidad_kg, vida_util_dias, stock_minimo, stock_maximo,
+                            dias_alerta_vencimiento, dias_fefo, dias_caducado)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [empresa, d.sku, d.nombre, d.categoria_id ?? null, d.clase_temperatura, d.unidad, d.peso_unidad_kg,
-     d.vida_util_dias ?? null, d.stock_minimo, d.stock_maximo ?? null],
+     d.vida_util_dias ?? null, d.stock_minimo, d.stock_maximo ?? null,
+     d.dias_alerta_vencimiento ?? null, d.dias_fefo ?? null, d.dias_caducado ?? null],
   );
   await auditar(empresa, usuarioId, "producto.creado", "productos", fila!.id, d);
   return obtenerProducto(empresa, fila!.id);
 }
 
-const EDITABLES = ["nombre", "categoria_id", "peso_unidad_kg", "vida_util_dias", "stock_minimo", "stock_maximo", "activo"] as const;
+const EDITABLES = ["nombre", "categoria_id", "peso_unidad_kg", "vida_util_dias", "stock_minimo", "stock_maximo", "activo",
+  "dias_alerta_vencimiento", "dias_fefo", "dias_caducado"] as const;
 
 export async function editarProducto(
   empresa: number,
@@ -94,7 +110,7 @@ export async function crearCategoria(empresa: number, nombre: string) {
 export async function listarLotes(empresa: number, sku?: string) {
   return consulta<{ id: number; sku: string; codigo: string; fecha_produccion: string; fecha_vencimiento: string; estado_lote: string; cantidad: number }>(
     `SELECT l.id, p.sku, l.codigo, l.fecha_produccion::text, l.fecha_vencimiento::text,
-            estado_lote(p.empresa_id, l.fecha_vencimiento) AS estado_lote,
+            estado_lote_producto(p.id, l.fecha_vencimiento) AS estado_lote,
             coalesce(sum(e.cantidad), 0)::int AS cantidad
      FROM lotes l JOIN productos p ON p.id = l.producto_id
      LEFT JOIN existencias e ON e.lote_id = l.id
