@@ -24,6 +24,8 @@ Las credenciales viven solo en las variables de entorno de Vercel, marcadas como
 
 ## 1. Cómo se usa
 
+**Asistente de bodega.** El tablero (página de inicio después de ingresar) tiene un chat para preguntar en español: dónde está un producto, qué vence pronto (con plazo y zona), qué despachar primero (FEFO), qué caducados hay, cuánto espacio libre queda y dónde guardar una estiba según su temperatura, cuánto hay de un producto, qué reponer, qué hizo un robot y qué hay en una ubicación o zona. Funciona **por reglas, sin IA**: no envía datos a servicios externos y siempre responde con los datos de la empresa activa en ese momento. Las reglas viven en `lib/asistente/` (`interpretar.ts` entiende la pregunta y `responder.ts` hace la consulta).
+
 **Varias empresas.** El administrador de la plataforma (correos en `ADMIN_EMAILS`) crea cada empresa cliente en *Administración › Empresas*. Opcionalmente le arma la bodega estándar (recepción, congelados, refrigerados, secos, puesto de caducados y 4 muelles) e invita a su primer administrador. Quien pertenece a varias empresas las cambia desde el selector de la barra lateral. Ninguna empresa ve los datos de otra.
 
 **Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app **envía el correo de invitación desde Gmail** con un botón para aceptar; también se puede reenviar o copiar el enlace. Si el envío no está configurado o falla, la pantalla lo indica y ofrece el enlace para compartirlo a mano. Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
@@ -114,11 +116,11 @@ En producción usa `npm run db:migrar`: aplica solo las migraciones pendientes y
 ## 6. Pruebas
 
 ```bash
-npm run db:pruebas              # 16 pruebas de reglas de negocio (no dejan cambios)
+npm run db:pruebas              # 18 pruebas de reglas de negocio (no dejan cambios)
 
 createdb cc_pruebas
 for f in db/migrations/*.sql db/seed/demo.sql; do psql cc_pruebas -f "$f"; done
-PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 42 pruebas de API
+PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 65 pruebas de API (incluye el asistente)
 ```
 
 GitHub Actions corre ambas en cada cambio de `centro-control/`.

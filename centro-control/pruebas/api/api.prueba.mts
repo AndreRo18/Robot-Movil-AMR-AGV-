@@ -22,6 +22,7 @@ import * as ubic from "@/app/api/v1/ubicaciones/route";
 import * as salud from "@/app/api/v1/salud/route";
 import * as reenviar from "@/app/api/v1/invitaciones/[id]/reenviar/route";
 import * as pruebaCorreo from "@/app/api/v1/correo/prueba/route";
+import * as asistente from "@/app/api/v1/asistente/route";
 
 const B = "http://x/api/v1";
 const g = globalThis as any;
@@ -204,6 +205,53 @@ r = await llamar(yo.GET, "GET", "/yo");
 espera("admin invitado al crear la empresa entra a ella", r.json.data?.empresa.id === frigo && r.json.data.rol === "admin", r);
 r = await llamar(miembro.PATCH, "PATCH", `/miembros/${r.json.data.id}`, { cuerpo: { rol: "consulta" }, params: { id: String(r.json.data.id) } });
 espera("no puede quitarse su propio rol de admin", r.estado === 409, r);
+
+// --- Asistente de bodega -----------------------------------------------------------------------
+como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);
+const preguntar = async (pregunta: string) => {
+  const res = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta } });
+  if (process.env.VER_ASISTENTE) console.log(`\n» ${pregunta}\n  [${res.json.data?.intencion}] ${res.json.data?.texto?.replace(/\n/g, "\n  ")}\n  tabla: ${res.json.data?.tabla?.filas?.length ?? 0} filas · ${res.json.data?.tabla?.filas?.[0]?.map((c: any) => (typeof c === "object" ? c.texto : c)).join(" | ") ?? ""}`);
+  return res;
+};
+r = await preguntar("¿Dónde están las alas de pollo?");
+espera("asistente: ubicación de un producto", r.estado === 200 && r.json.data.intencion === "UBICACION" && r.json.data.tabla.filas.length > 0 && /CG-ALA/.test(r.json.data.texto), r.json);
+r = await preguntar("¿Qué productos están próximos a vencer?");
+espera("asistente: próximos a vencer", r.json.data.intencion === "POR_VENCER" && r.json.data.tabla?.filas.length > 0, r.json);
+r = await preguntar("qué vence en los próximos 30 días en refrigerados");
+espera("asistente: vencer con plazo y zona", r.json.data.intencion === "POR_VENCER" && r.json.data.tabla?.filas.every((f: any[]) => Number(f[3]) <= 30), r.json);
+r = await preguntar("¿Hay espacios libres en congelados?");
+espera("asistente: espacios por zona", r.json.data.intencion === "ESPACIOS" && r.json.data.tabla.filas.length === 1 && /posici/.test(r.json.data.texto), r.json);
+r = await preguntar("¿Dónde guardo pechuga fresca?");
+espera("asistente: dónde guardar según temperatura", r.json.data.intencion === "ESPACIOS" && /Refrigerad/i.test(r.json.data.tabla.filas[0][0].texto), r.json);
+r = await preguntar("despachar 30 de RF-SAL");
+espera("asistente: plan de despacho FEFO", r.json.data.intencion === "DESPACHO" && r.json.data.tabla.filas.length > 0 && r.json.data.enlace.href.includes("nuevo=SALIDA"), r.json);
+r = await preguntar("¿Qué caducados hay?");
+espera("asistente: caducados", r.json.data.intencion === "CADUCADOS", r.json);
+r = await preguntar("¿cuánto hay de harina?");
+espera("asistente: stock de un producto", r.json.data.intencion === "STOCK" && /SC-HAR/.test(r.json.data.texto), r.json);
+r = await preguntar("qué hay que reponer");
+espera("asistente: stock bajo", r.json.data.intencion === "STOCK_BAJO", r.json);
+r = await preguntar("qué hizo el AMR-01");
+espera("asistente: movimientos de un robot", r.json.data.intencion === "MOVIMIENTOS" && r.json.data.tabla?.filas.length > 0, r.json);
+r = await preguntar("qué hay en CG-R01-N1-P01");
+espera("asistente: contenido de una ubicación", r.json.data.intencion === "CONTENIDO_UBICACION" && /CG-R01-N1-P01/.test(r.json.data.texto), r.json);
+r = await preguntar("qué hay en congelados");
+espera("asistente: contenido de una zona", r.json.data.intencion === "CONTENIDO_ZONA", r.json);
+r = await preguntar("¿cómo está la bodega?");
+espera("asistente: resumen", r.json.data.intencion === "RESUMEN" && r.json.data.tabla.filas.length === 6, r.json);
+r = await preguntar("¿qué hay que despachar primero?");
+espera("asistente: FEFO", r.json.data.intencion === "FEFO", r.json);
+r = await preguntar("alertas");
+espera("asistente: alertas", r.json.data.intencion === "ALERTAS", r.json);
+r = await preguntar("xyz abc");
+espera("asistente: pregunta no entendida ofrece ejemplos", r.json.data.intencion === "NO_ENTENDIDO" && r.json.data.sugerencias.length > 0, r.json);
+r = await preguntar("¿Dónde hay helado de vainilla?");
+espera("asistente: no ve productos de otra empresa", r.json.data.intencion === "PRODUCTO_DESCONOCIDO", r.json);
+r = await preguntar("");
+espera("asistente: pregunta vacía → 422", r.estado === 422, r);
+nadie();
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
+espera("asistente: sin sesión → 401", r.estado === 401, r);
 
 // --- Revocar clave ---------------------------------------------------------------------------
 como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);

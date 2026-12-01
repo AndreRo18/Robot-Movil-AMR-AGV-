@@ -7,15 +7,18 @@ import { usuarioDePagina } from "@/lib/pagina";
 import { ETIQUETA, fechaHora, kg, n, n1, temperatura } from "@/lib/formato";
 import { AccionRapida, Encabezado, Indicador, Panel, Severidad, TipoMovimiento, Vacio } from "@/components/ui";
 import { BotonTrasladar } from "@/components/BotonTrasladar";
+import { Asistente } from "@/components/Asistente";
+import { bienvenida } from "@/lib/asistente/responder";
 
 export const metadata: Metadata = { title: "Tablero" };
 
 export default async function Tablero() {
   const u = await usuarioDePagina();
   const emp = u.empresa.id;
-  const [r, zonas, alertas, movs, umbral] = await Promise.all([
+  const primerNombre = u.nombre.split(" ")[0];
+  const [r, zonas, alertas, movs, umbral, saludo] = await Promise.all([
     resumen(emp), ocupacionZonas(emp), listarAlertas(emp), listarMovimientos({ empresa: emp, pagina: 1, por_pagina: 8 }),
-    umbralesVencimiento(emp),
+    umbralesVencimiento(emp), bienvenida(u.empresa, primerNombre),
   ]);
   const registra = u.puede("movimientos:registrar");
 
@@ -23,8 +26,8 @@ export default async function Tablero() {
     <>
       <Encabezado
         empresa={u.empresa.nombre}
-        titulo={`Hola, ${u.nombre.split(" ")[0]}`}
-        descripcion="Así está la bodega ahora mismo. Toca cualquier tarjeta para ver el detalle."
+        titulo={`Hola, ${primerNombre}`}
+        descripcion="Pregúntale al asistente lo que necesites saber de la bodega, o toca cualquier tarjeta para ver el detalle."
       />
 
       <div className="pila">
@@ -38,6 +41,8 @@ export default async function Tablero() {
             <BotonTrasladar pendientes={r.caducados_pendientes} puede={registra} />
           </div>
         ) : null}
+
+        <Asistente bienvenida={saludo} empresaId={emp} />
 
         <div className="indicadores">
           <Indicador href="/ubicaciones" icono="ubicaciones" valor={n1(r.ocupacion)} unidad="%"

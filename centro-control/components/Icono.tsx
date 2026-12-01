@@ -25,6 +25,7 @@ const TRAZOS: Record<string, string> = {
   robot: "M5 9h14v9H5zM9 13h.01M15 13h.01M12 5v4M8 18v3M16 18v3",
   reloj: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   check: "M5 12l5 5 9-10",
+  enviar: "M4 12l16-8-6 16-2-7-8-1z",
 };
 
 export type NombreIcono = keyof typeof TRAZOS;

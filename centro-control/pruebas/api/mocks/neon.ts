@@ -5,6 +5,7 @@ function lit(v: unknown): string {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number" || typeof v === "bigint") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
+  if (Array.isArray(v)) return `ARRAY[${v.map(lit).join(",")}]::text[]`;
   return "'" + String(v).replace(/'/g, "''") + "'";
 }
 export function neon(_url: string) {
