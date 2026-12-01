@@ -64,6 +64,7 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | GET | `/lotes` | `sku` | Lotes con cantidad en bodega |
 | GET | `/movimientos` | `pagina`, `por_pagina` (≤200), `tipo`, `sku`, `ubicacion`, `dispositivo`, `desde`, `hasta` (AAAA-MM-DD) | Historial paginado |
 | GET | `/movimientos/{id}` | — | Un movimiento |
+| GET | `/asistente` | — | Saludo del asistente con preguntas sugeridas armadas con los datos de la empresa |
 | POST | `/asistente` | — | Asistente de bodega. Cuerpo `{ "pregunta": "¿dónde hay pechuga?" }` (1 a 300 caracteres). Responde `{ intencion, texto, tabla?, enlace?, sugerencias }` con datos de la empresa activa. Funciona por reglas, sin IA |
 
 ### Operación

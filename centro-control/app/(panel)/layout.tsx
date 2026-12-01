@@ -3,6 +3,7 @@ import { sesionActual } from "@/lib/sesion";
 import { puede } from "@/lib/permisos";
 import { unaFila } from "@/lib/db";
 import { Lateral } from "@/components/Lateral";
+import { Asistente } from "@/components/Asistente";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
         usuario={{ nombre: actor.nombre, rol: actor.rol }}
       />
       <main className="contenido">{children}</main>
+      {puede(actor.rol, "inventario:leer") && <Asistente empresaId={actor.empresa.id} />}
     </div>
   );
 }

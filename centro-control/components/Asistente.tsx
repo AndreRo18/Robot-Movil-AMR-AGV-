@@ -12,35 +12,47 @@ type Mensaje =
   | { id: number; de: "error"; texto: string };
 
 /**
- * Chat del tablero: la persona pregunta en español y el asistente responde con
- * los datos de la empresa activa (POST /api/v1/asistente). La conversación se
- * conserva mientras la pestaña esté abierta.
+ * Asistente de bodega flotante: un círculo abajo a la derecha que abre una mini
+ * ventana de chat. La persona pregunta en español y el asistente responde con los
+ * datos de la empresa activa (POST /api/v1/asistente). Está en todas las pantallas
+ * del panel y la conversación se conserva mientras la pestaña esté abierta.
  */
-export function Asistente({ bienvenida, empresaId }: { bienvenida: Respuesta; empresaId: number }) {
+export function Asistente({ empresaId }: { empresaId: number }) {
   const clave = `asistente:${empresaId}`;
-  const [mensajes, setMensajes] = useState<Mensaje[]>([{ id: 0, de: "asistente", respuesta: bienvenida }]);
+  const [abierto, setAbierto] = useState(false);
+  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const [bienvenida, setBienvenida] = useState<Respuesta | null>(null);
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const registro = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
-  const cargado = useRef(false);
+  const boton = useRef<HTMLButtonElement>(null);
 
   // Recupera la conversación de esta pestaña (si la hay)
   useEffect(() => {
     try {
       const guardado = sessionStorage.getItem(clave);
-      if (guardado) {
-        const previos = JSON.parse(guardado) as Mensaje[];
-        if (Array.isArray(previos) && previos.length > 1) setMensajes(previos);
-      }
+      const previos = guardado ? (JSON.parse(guardado) as Mensaje[]) : [];
+      setMensajes(Array.isArray(previos) ? previos : []);
     } catch {
-      /* sin almacenamiento: se empieza de cero */
+      setMensajes([]);
     }
-    cargado.current = true;
+    setBienvenida(null);
   }, [clave]);
 
+  // Al abrir por primera vez, pide el saludo con preguntas armadas con los datos de la empresa
   useEffect(() => {
-    if (cargado.current) {
+    if (!abierto || bienvenida) return;
+    api<Respuesta>("GET", "/api/v1/asistente")
+      .then((r) => {
+        setBienvenida(r);
+        setMensajes((m) => (m.length ? m : [{ id: 0, de: "asistente", respuesta: r }]));
+      })
+      .catch(() => setMensajes((m) => (m.length ? m : [{ id: 0, de: "error", texto: "No pude conectarme con la bodega. Intenta de nuevo." }])));
+  }, [abierto, bienvenida]);
+
+  useEffect(() => {
+    if (mensajes.length) {
       try {
         sessionStorage.setItem(clave, JSON.stringify(mensajes.slice(-40)));
       } catch {
@@ -49,7 +61,26 @@ export function Asistente({ bienvenida, empresaId }: { bienvenida: Respuesta; em
     }
     const el = registro.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [mensajes, clave]);
+  }, [mensajes, clave, abierto]);
+
+  // Foco en la pregunta al abrir; Escape cierra
+  useEffect(() => {
+    if (!abierto) return;
+    entrada.current?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAbierto(false);
+        boton.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [abierto]);
+
+  // En celular, al tocar un enlace de la respuesta se cierra la ventana para ver la pantalla
+  function alNavegar() {
+    if (window.matchMedia("(max-width: 640px)").matches) setAbierto(false);
+  }
 
   async function preguntar(pregunta: string) {
     const limpia = pregunta.trim();
@@ -74,7 +105,7 @@ export function Asistente({ bienvenida, empresaId }: { bienvenida: Respuesta; em
   }
 
   function reiniciar() {
-    setMensajes([{ id: Date.now(), de: "asistente", respuesta: bienvenida }]);
+    setMensajes(bienvenida ? [{ id: Date.now(), de: "asistente", respuesta: bienvenida }] : []);
     try {
       sessionStorage.removeItem(clave);
     } catch {
@@ -87,65 +118,94 @@ export function Asistente({ bienvenida, empresaId }: { bienvenida: Respuesta; em
   const sugerencias = ultima?.respuesta.sugerencias ?? [];
 
   return (
-    <section className="asistente" aria-label="Asistente de bodega">
-      <header className="asistente-cabeza">
-        <span className="asistente-avatar" aria-hidden><Icono nombre="robot" tamano={20} /></span>
-        <div>
-          <h2>Asistente de bodega</h2>
-          <p>Ubicaciones, vencimientos, espacio libre, stock y robots, con los datos de este momento.</p>
-        </div>
-        {mensajes.length > 1 && (
-          <button type="button" className="asistente-limpiar" onClick={reiniciar}>Nueva <span className="ocultar-movil">conversación</span></button>
-        )}
-      </header>
-
-      <div className="asistente-registro" ref={registro} role="log" aria-live="polite" aria-busy={ocupado}>
-        {mensajes.map((m) =>
-          m.de === "persona" ? (
-            <p key={m.id} className="burbuja" data-de="persona">{m.texto}</p>
-          ) : m.de === "error" ? (
-            <p key={m.id} className="burbuja" data-de="error">{m.texto}</p>
-          ) : (
-            <div key={m.id} className="burbuja" data-de="asistente">
-              <TextoRico texto={m.respuesta.texto} />
-              {m.respuesta.tabla && <TablaRespuesta tabla={m.respuesta.tabla} />}
-              {m.respuesta.enlace && (
-                <Link className="burbuja-enlace" href={m.respuesta.enlace.href}>{m.respuesta.enlace.texto}</Link>
-              )}
+    <>
+      {abierto && (
+        <section className="asistente" id="ventana-asistente" role="dialog" aria-label="Asistente de bodega">
+          <header className="asistente-cabeza">
+            <span className="asistente-avatar" aria-hidden><Icono nombre="robot" tamano={18} /></span>
+            <div>
+              <h2>Asistente de bodega</h2>
+              <p>Pregunta por productos, vencimientos o espacio</p>
             </div>
-          ),
-        )}
-        {ocupado && (
-          <p className="burbuja escribiendo" data-de="asistente" aria-label="Buscando la respuesta">
-            <i /><i /><i />
-          </p>
-        )}
-      </div>
+            <div className="asistente-cabeza-acciones">
+              {mensajes.length > 1 && (
+                <button type="button" className="asistente-icono" onClick={reiniciar} title="Nueva conversación" aria-label="Nueva conversación">
+                  <Icono nombre="reiniciar" tamano={16} />
+                </button>
+              )}
+              <button type="button" className="asistente-icono" onClick={() => setAbierto(false)} title="Cerrar" aria-label="Cerrar asistente">
+                <Icono nombre="cerrar" tamano={16} />
+              </button>
+            </div>
+          </header>
 
-      {sugerencias.length > 0 && (
-        <div className="asistente-sugerencias" aria-label="Preguntas sugeridas">
-          {sugerencias.map((s) => (
-            <button key={s} type="button" onClick={() => void preguntar(s)} disabled={ocupado}>{s}</button>
-          ))}
-        </div>
+          <div className="asistente-registro" ref={registro} role="log" aria-live="polite" aria-busy={ocupado} onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) alNavegar();
+          }}>
+            {mensajes.length === 0 && (
+              <p className="burbuja escribiendo" data-de="asistente" aria-label="Cargando"><i /><i /><i /></p>
+            )}
+            {mensajes.map((m) =>
+              m.de === "persona" ? (
+                <p key={m.id} className="burbuja" data-de="persona">{m.texto}</p>
+              ) : m.de === "error" ? (
+                <p key={m.id} className="burbuja" data-de="error">{m.texto}</p>
+              ) : (
+                <div key={m.id} className="burbuja" data-de="asistente">
+                  <TextoRico texto={m.respuesta.texto} />
+                  {m.respuesta.tabla && <TablaRespuesta tabla={m.respuesta.tabla} />}
+                  {m.respuesta.enlace && (
+                    <Link className="burbuja-enlace" href={m.respuesta.enlace.href}>{m.respuesta.enlace.texto}</Link>
+                  )}
+                </div>
+              ),
+            )}
+            {ocupado && (
+              <p className="burbuja escribiendo" data-de="asistente" aria-label="Buscando la respuesta">
+                <i /><i /><i />
+              </p>
+            )}
+          </div>
+
+          {sugerencias.length > 0 && (
+            <div className="asistente-sugerencias" aria-label="Preguntas sugeridas">
+              {sugerencias.map((s) => (
+                <button key={s} type="button" onClick={() => void preguntar(s)} disabled={ocupado}>{s}</button>
+              ))}
+            </div>
+          )}
+
+          <form className="asistente-entrada" onSubmit={enviar}>
+            <label htmlFor="pregunta-asistente" className="sr-only">Pregunta</label>
+            <input
+              id="pregunta-asistente"
+              ref={entrada}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              maxLength={300}
+              autoComplete="off"
+              placeholder="Escribe tu pregunta…"
+            />
+            <button type="submit" className="asistente-enviar" disabled={ocupado || !texto.trim()} aria-label="Enviar pregunta">
+              <Icono nombre="enviar" tamano={18} />
+            </button>
+          </form>
+        </section>
       )}
 
-      <form className="asistente-entrada" onSubmit={enviar}>
-        <label htmlFor="pregunta-asistente" className="sr-only">Pregunta</label>
-        <input
-          id="pregunta-asistente"
-          ref={entrada}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          maxLength={300}
-          autoComplete="off"
-          placeholder="Escribe tu pregunta, por ejemplo: ¿qué vence esta semana?"
-        />
-        <button type="submit" className="boton" disabled={ocupado || !texto.trim()}>
-          <Icono nombre="enviar" tamano={16} />Preguntar
-        </button>
-      </form>
-    </section>
+      <button
+        ref={boton}
+        type="button"
+        className="asistente-burbuja"
+        aria-expanded={abierto}
+        aria-controls="ventana-asistente"
+        aria-label={abierto ? "Cerrar asistente de bodega" : "Abrir asistente de bodega"}
+        title={abierto ? "Cerrar asistente" : "Pregúntale al asistente de bodega"}
+        onClick={() => setAbierto((a) => !a)}
+      >
+        <Icono nombre={abierto ? "cerrar" : "chat"} tamano={26} />
+      </button>
+    </>
   );
 }
 

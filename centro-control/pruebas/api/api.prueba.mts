@@ -213,6 +213,8 @@ const preguntar = async (pregunta: string) => {
   if (process.env.VER_ASISTENTE) console.log(`\n» ${pregunta}\n  [${res.json.data?.intencion}] ${res.json.data?.texto?.replace(/\n/g, "\n  ")}\n  tabla: ${res.json.data?.tabla?.filas?.length ?? 0} filas · ${res.json.data?.tabla?.filas?.[0]?.map((c: any) => (typeof c === "object" ? c.texto : c)).join(" | ") ?? ""}`);
   return res;
 };
+r = await llamar(asistente.GET, "GET", "/asistente");
+espera("asistente: saludo con preguntas sugeridas", r.estado === 200 && r.json.data.intencion === "BIENVENIDA" && r.json.data.sugerencias.length >= 4 && /Avícola/.test(r.json.data.texto), r.json);
 r = await preguntar("¿Dónde están las alas de pollo?");
 espera("asistente: ubicación de un producto", r.estado === 200 && r.json.data.intencion === "UBICACION" && r.json.data.tabla.filas.length > 0 && /CG-ALA/.test(r.json.data.texto), r.json);
 r = await preguntar("¿Qué productos están próximos a vencer?");
