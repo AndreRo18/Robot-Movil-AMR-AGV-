@@ -67,6 +67,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
         { href: "/tablero", texto: "Tablero", icono: "tablero" },
         { href: "/inventario", texto: "Inventario", icono: "inventario" },
         { href: "/ubicaciones", texto: "Mapa de bodega", icono: "ubicaciones" },
+        { href: "/simulacion", texto: "Simulación 3D", icono: "robot" },
         { href: "/movimientos", texto: "Movimientos", icono: "movimientos" },
         { href: "/alertas", texto: "Alertas", icono: "alertas", contador: conteo?.criticas ?? 0 },
         { href: "/caducados", texto: "Caducados", icono: "caducados", contador: conteo?.caducados ?? 0 },
