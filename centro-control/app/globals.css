@@ -843,3 +843,19 @@ input[aria-invalid="true"] { border-color: var(--critico); }
 .sim-pestanas button { border: 0; background: transparent; padding: 7px 8px; border-radius: 6px; font: inherit; font-size: var(--t-s); color: var(--acero); cursor: pointer; }
 .sim-pestanas button[data-activo="true"] { background: #fff; color: var(--tinta, #0b2533); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 .sim-form + .chico, .sim-pestanas + .sim-form { margin-top: 10px; }
+
+/* Recepción de camiones (muelle 4) */
+.sim-fecha { padding: 3px 6px; font-size: var(--t-s); }
+.sim-cupo { display: flex; flex-wrap: wrap; gap: 4px var(--e4); margin-top: var(--e2); color: var(--acero); }
+.sim-cupo [data-justo="true"] { color: var(--critico); }
+.sim-vacio-camiones { display: grid; gap: var(--e2); justify-items: start; margin-top: var(--e3); }
+.sim-camiones { list-style: none; margin: var(--e3) 0 0; padding: 0; display: grid; gap: var(--e3); }
+.sim-camiones > li { display: grid; gap: 5px; padding: var(--e3); border: 1px solid var(--linea-suave); border-left: 4px solid #7030A0; border-radius: var(--radio-m); background: var(--papel-2); }
+.sim-camiones > li[data-fase="COMPLETO"] { border-left-color: var(--correcto); background: #f3fbf6; }
+.sim-camiones > li[data-fase="RECHAZADO"], .sim-camiones > li[data-fase="INTERRUMPIDO"] { border-left-color: var(--critico); }
+.sim-camiones [data-tono="critico"] { color: var(--critico); }
+.sim-plan { display: flex; flex-wrap: wrap; gap: 2px var(--e3); color: var(--acero); }
+.sim-avances { display: grid; gap: 3px; }
+.sim-avance { display: grid; grid-template-columns: 92px 1fr 44px; gap: 6px; align-items: center; }
+.sim-lecturas { display: grid; gap: 2px; color: var(--acero); }
+.sim-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e3); }

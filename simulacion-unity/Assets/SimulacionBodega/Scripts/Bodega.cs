@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SimulacionBodega
 {
-    public enum TipoUbicacion { Recepcion, Transferencia, Rack, Muelle, Caducados }
+    public enum TipoUbicacion { Recepcion, Transferencia, Rack, Muelle, Caducados, Entrada, Camion }
 
     /// <summary>Cómo llega un robot a una ubicación: nodo de la red, rumbo y cuánto avanza fuera de la red.</summary>
     public struct Acceso
@@ -24,6 +24,7 @@ namespace SimulacionBodega
         public Vector3 Centro;   // x, z del centro de la estiba; y = altura de la base de la estiba
         public Acceso AccesoAMR;
         public Acceso AccesoAGV;
+        public Acceso AccesoMuelle;   // AGV de muelle (descarga de camiones)
         public Estiba Ocupante;
         public string Reserva;   // orden que ya la tiene apartada
         public MarcaPosicion Marca;
@@ -72,7 +73,26 @@ namespace SimulacionBodega
         static readonly float[] X_Recepcion = { -6.7f, -5.5f, -4.3f };
         const float Y_RecepcionBrazo = 10.8f, Y_RecepcionEspera = 3.6f;
         static readonly float[] X_Muelle = { 5f, 13f, 21f, 29f };
-        const float Y_Muelle = 2.6f;
+        // Soporte de despacho de cada muelle. El de M4 está corrido al este: el frente del muelle 4 es la recepción.
+        static readonly float[] X_SoporteMuelle = { 5f, 13f, 21f, 32.2f };
+        static readonly float[] Y_SoporteMuelle = { 2.6f, 2.6f, 2.6f, 3.7f };
+
+        // --- Recepción de camiones en el muelle 4 ---
+        // El AGV de muelle saca las estibas del furgón (3 en fondo × 11 filas = 33) y las deja en 3 puestos
+        // de entrada (M4-E1..E3); de ahí las toman los AMR como cualquier soporte.
+        public const float X_MuelleRecepcion = 29f;
+        public const float Y_CamionAtracado = -0.45f;                                      // cola del furgón contra la rampa
+        public const float Y_PasilloMuelle = 1.5f;                                         // pasillo del AGV de muelle
+        public static readonly float[] X_ColumnaCamion = { 28.19f, 29f, 29.81f };          // 3 estibas en fondo (0,8 m + 1 cm)
+        public const int FilasCamion = 11;
+        public const float PasoFilaCamion = 1.22f;
+        static readonly float[] X_EntradaM4 = { 27.7f, 29f, 30.4f };
+        const float Y_EntradaM4 = 3.7f;
+        static readonly float[] X_BaseMuelle = { 25.6f, 32.4f };
+        static readonly float[] Rumbo_BaseMuelle = { 90f, 270f };
+        static readonly float[] Y_BaseMuelle = { 1.5f, 1.4f };
+        public static float YFilaCamion(int fila) => Y_CamionAtracado - 0.02f - Estiba.Largo / 2 - (fila - 1) * PasoFilaCamion;
+        public static string CodigoCamion(int i) => $"M4-C{i:00}";
         static readonly float[] X_BaseAMR = { 7.4f, 8.6f, 9.8f, 11.0f };
         // Puesto de caducados: 8 soportes al sur del pasillo, entre los muelles (el AMR los atiende)
         static readonly float[] X_Caducados = { 15.4f, 16.5f, 17.6f, 18.7f, 23.1f, 24.2f, 25.3f, 26.4f };
@@ -83,6 +103,9 @@ namespace SimulacionBodega
         public readonly Dictionary<string, Ubicacion> Ubicaciones = new Dictionary<string, Ubicacion>();
         public readonly List<RobotAMR> AMRs = new List<RobotAMR>();
         public readonly Dictionary<string, RobotAGV> AGVs = new Dictionary<string, RobotAGV>();
+        public readonly List<RobotMuelle> AGVsMuelle = new List<RobotMuelle>();
+        public readonly List<Ubicacion> EntradasM4 = new List<Ubicacion>();
+        public readonly List<Ubicacion> PuestosCamion = new List<Ubicacion>();   // orden de descarga: fila 1 (puerta) a 11
         public Transform ContenedorEstibas { get; private set; }
         readonly Dictionary<string, TextMesh> letreroZona = new Dictionary<string, TextMesh>();
         float proximoConteo;
@@ -103,6 +126,7 @@ namespace SimulacionBodega
             foreach (var z in ZonasRack) ConstruirZona(z);
             ConstruirRecepcion();
             ConstruirMuelles();
+            ConstruirRecepcionCamiones();
             ConstruirCaducados();
             ConstruirBasesAMR();
             CrearRobots();
@@ -119,7 +143,8 @@ namespace SimulacionBodega
             columnas.Add(X_Inicio);
             columnas.Add(X_Fin);
             foreach (var x in X_Recepcion) columnas.Add(x);
-            foreach (var x in X_Muelle) columnas.Add(x);
+            foreach (var x in X_SoporteMuelle) columnas.Add(x);
+            foreach (var x in X_EntradaM4) columnas.Add(x);
             foreach (var x in X_BaseAMR) columnas.Add(x);
             foreach (var x in X_Caducados) columnas.Add(x);
             foreach (var z in ZonasRack)
@@ -325,17 +350,88 @@ namespace SimulacionBodega
             t.SetParent(transform, false);
             for (int i = 0; i < X_Muelle.Length; i++)
             {
-                float x = X_Muelle[i];
+                float x = X_SoporteMuelle[i], y = Y_SoporteMuelle[i];
                 var u = new Ubicacion
                 {
                     Codigo = $"DSP-M{i + 1}", Tipo = TipoUbicacion.Muelle, Zona = "DSP",
-                    Centro = new Vector3(x, AlturaSoporte, Y_Muelle),
-                    AccesoAMR = new Acceso { Nodo = Sur(x), Rumbo = 180f, Distancia = CarrilSur - Y_Muelle },
+                    Centro = new Vector3(x, AlturaSoporte, y),
+                    AccesoAMR = new Acceso { Nodo = Sur(x), Rumbo = 180f, Distancia = CarrilSur - y },
                 };
                 Registrar(u);
                 ConstruirSoporte(t, u.Centro, Escenario.ColorMuelle[i]);
+                if (i == 3) Paleta.Texto("DSP-M4\nDESPACHO", t, new Vector3(x, 0.015f, y - 1.0f), 0.14f, Paleta.Oscuro);
             }
         }
+
+        /// <summary>Muelle 4: pasillo del AGV de muelle, puestos del furgón, puestos de entrada y cargadores.</summary>
+        void ConstruirRecepcionCamiones()
+        {
+            var t = new GameObject("Recepción de camiones").transform;
+            t.SetParent(transform, false);
+
+            // Red del AGV de muelle: una línea este-oeste a 1,5 m del muro, separada de la red de los AMR
+            var xs = new SortedSet<float>();
+            foreach (var x in X_ColumnaCamion) xs.Add(x);
+            foreach (var x in X_EntradaM4) xs.Add(x);
+            foreach (var x in X_BaseMuelle) xs.Add(x);
+            string ant = null;
+            foreach (var x in xs)
+            {
+                int b = System.Array.IndexOf(X_BaseMuelle, x);
+                string id = Muelle(x);
+                Grafo.Agregar(id, new Vector3(x, 0, b >= 0 ? Y_BaseMuelle[b] : Y_PasilloMuelle));
+                if (ant != null) Grafo.Unir(ant, id);
+                ant = id;
+            }
+            // Pasillo pintado (naranja, como la ruta de los AGV)
+            var naranja = Paleta.Hex("#FF8C00");
+            for (float x = 25.9f; x < 32.2f; x += 1f)
+                Paleta.Bloque("Ruta AGV muelle", t, new Vector3(x + 0.3f, 0.006f, Y_PasilloMuelle), new Vector3(0.6f, 0.008f, 0.09f), naranja);
+
+            // Puestos dentro del furgón atracado: el AGV entra de frente (rumbo sur) por la columna de la estiba
+            int n = 0;
+            for (int f = 1; f <= FilasCamion; f++)
+                foreach (var xc in X_ColumnaCamion)
+                {
+                    float y = YFilaCamion(f);
+                    var u = new Ubicacion
+                    {
+                        Codigo = CodigoCamion(++n), Tipo = TipoUbicacion.Camion, Zona = "CAM", Posicion = f,
+                        Centro = new Vector3(xc, 0f, y),
+                        AccesoMuelle = new Acceso { Nodo = Muelle(xc), Rumbo = 180f, Distancia = Y_PasilloMuelle - (y + RobotMuelle.Alcance) },
+                    };
+                    Registrar(u);
+                    PuestosCamion.Add(u);
+                }
+
+            // Puestos de entrada: el AGV de muelle llega desde el sur con la estiba a lo largo; el AMR, desde el pasillo
+            for (int i = 0; i < X_EntradaM4.Length; i++)
+            {
+                float x = X_EntradaM4[i];
+                var u = new Ubicacion
+                {
+                    Codigo = $"M4-E{i + 1}", Tipo = TipoUbicacion.Entrada, Zona = "REC",
+                    Centro = new Vector3(x, AlturaSoporte, Y_EntradaM4),
+                    AccesoAMR = new Acceso { Nodo = Sur(x), Rumbo = 180f, Distancia = CarrilSur - Y_EntradaM4 },
+                    AccesoMuelle = new Acceso { Nodo = Muelle(x), Rumbo = 0f, Distancia = (Y_EntradaM4 - RobotMuelle.Alcance) - Y_PasilloMuelle },
+                };
+                Registrar(u);
+                EntradasM4.Add(u);
+                ConstruirSoporte(t, u.Centro, Paleta.Hex("#00B0F0"));
+                Paleta.Texto($"M4-E{i + 1}\nENTRADA", t, new Vector3(x, 0.015f, Y_EntradaM4 + 0.95f), 0.13f, Paleta.Oscuro);
+            }
+            Paleta.Texto("RECEPCIÓN DE CAMIONES · BÁSCULA EN CADA PUESTO", t, new Vector3(29f, 0.015f, 5.0f), 0.2f, Paleta.Oscuro);
+
+            // Cargadores de los AGV de muelle, detrás de la base y fuera del círculo que barren las horquillas (1,33 m)
+            var gris = Paleta.Hex("#3A3F45");
+            Paleta.Solido(Paleta.Bloque("Cargador AGV muelle", t, new Vector3(24.1f, 0.45f, Y_BaseMuelle[0]), new Vector3(0.2f, 0.9f, 0.6f), gris), "cargador AGV de muelle");
+            Paleta.Solido(Paleta.Bloque("Cargador AGV muelle", t, new Vector3(33.88f, 0.45f, Y_BaseMuelle[1]), new Vector3(0.2f, 0.9f, 0.6f), gris), "cargador AGV de muelle");
+            Paleta.Bloque("Led", t, new Vector3(24.205f, 0.75f, Y_BaseMuelle[0]), new Vector3(0.01f, 0.08f, 0.3f), Paleta.Hex("#22C55E"));
+            Paleta.Bloque("Led", t, new Vector3(33.775f, 0.75f, Y_BaseMuelle[1]), new Vector3(0.01f, 0.08f, 0.3f), Paleta.Hex("#22C55E"));
+            Paleta.Texto("CARGA AGV\nMUELLE", t, new Vector3(24.9f, 0.015f, 0.55f), 0.16f, Paleta.Oscuro);
+        }
+
+        static string Muelle(float x) => "MU@" + F(x);
 
         void ConstruirCaducados()
         {
@@ -390,6 +486,15 @@ namespace SimulacionBodega
                 var amr = g.AddComponent<RobotAMR>();
                 amr.Iniciar(this, $"AMR-{i + 1:00}", "", $"BASE-AMR-{i + 1:00}", 0f);
                 AMRs.Add(amr);
+            }
+            for (int i = 0; i < X_BaseMuelle.Length; i++)
+            {
+                string id = $"AGV-M{i + 1}";
+                var g = new GameObject(id);
+                g.transform.SetParent(t, false);
+                var m = g.AddComponent<RobotMuelle>();
+                m.Iniciar(this, id, "M4", Muelle(X_BaseMuelle[i]), Rumbo_BaseMuelle[i]);
+                AGVsMuelle.Add(m);
             }
             foreach (var z in ZonasRack)
             {

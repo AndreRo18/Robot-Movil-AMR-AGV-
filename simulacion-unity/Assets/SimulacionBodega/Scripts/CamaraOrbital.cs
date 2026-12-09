@@ -36,6 +36,7 @@ namespace SimulacionBodega
                 case "RF": Fijar(new Vector3(Bodega.XZona("RF") + 4.8f, 0, 14f), 0f, 55f, 19f); break;
                 case "SC": Fijar(new Vector3(Bodega.XZona("SC") + 4.8f, 0, 14f), 0f, 55f, 19f); break;
                 case "DESPACHO": Fijar(new Vector3(17f, 0, 1.5f), 10f, 35f, 26f); break;
+                case "MUELLE4": case "CAMION": Fijar(new Vector3(29f, 0, -3f), 20f, 38f, 24f); break;
                 case "RECEPCION": case "PROCESO": Fijar(new Vector3(-6f, 0, 9f), 25f, 40f, 17f); break;
                 case "PLANTA": Fijar(new Vector3(9f, 0, 10f), 0f, 85f, 58f); break;
                 default: Fijar(CentroGeneral, 35f, 42f, 58f); break;
@@ -100,6 +101,7 @@ namespace SimulacionBodega
                 if (Entrada.Tecla("4")) IrAVista("SC");
                 if (Entrada.Tecla("5")) IrAVista("despacho");
                 if (Entrada.Tecla("6")) IrAVista("recepcion");
+                if (Entrada.Tecla("7")) IrAVista("muelle4");
                 if (Entrada.Tecla("F")) SeguirSiguiente();
                 if (Entrada.Tecla("ESC")) siguiendo = null;
             }

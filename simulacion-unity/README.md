@@ -6,6 +6,18 @@ Gemelo digital con el diseño de la línea completa: área de proceso (empaque, 
 - **Traslado:** entre racks del mismo cuarto lo hace solo el AGV; a otro cuarto, AGV → soporte de despacho → AMR → soporte de recepción → AGV; también a recepción o al puesto de caducados (`CAD-P01…P08`).
 - **Salida:** por producto (plan FEFO/FIFO) o por estiba. El AGV la deja en el soporte de despacho, el AMR la lleva al muelle (`DSP-M1…M4`) y sube al camión. Se registran el TRASLADO al muelle y la SALIDA.
 
+## Recepción de camiones (versión 3)
+
+En el panel **Recepción de camiones · muelle 4** de la página se programan los camiones del día (hora, placa, proveedor y cuántas estibas trae de cada zona; máximo 33). Al pulsar **Llegó: iniciar descarga**, la página arma el aviso de despacho (una estiba por código, con producto, lote, producción y vencimiento del catálogo) y lo envía a Unity:
+
+1. **Llegada:** la tractomula entra en reversa al patio, abre las puertas y atraca en el muelle 4 (calzos, seguro y rampa). Se revisan sellos y la temperatura del furgón.
+2. **Descarga:** el **AGV de muelle** (`AGV-M1`, relevo `AGV-M2`) entra al furgón por la columna de cada estiba (3 en fondo × 11 filas), la toma por el lado de 0,8 m y sale en reversa.
+3. **Inventario en línea:** al pasar la puerta, el **pórtico RFID y la cámara** leen la estiba (evento `LECTURA`) y la báscula del puesto de entrada (`M4-E1…E3`) la pesa.
+4. **Guardado:** **AMR-03 o AMR-04** la llevan al soporte de recepción del cuarto y el **AGV del cuarto** la sube al rack (posición cercana a la puerta, nivel bajo primero).
+5. **Registro:** cuando la estiba queda en su rack, la página registra la **ENTRADA** en esa posición. Así el inventario se llena estiba por estiba y coincide con la escena.
+
+Solo un AGV de muelle trabaja a la vez en el frente del muelle (el pasillo es angosto); si baja de 35 % de batería se va a su cargador y entra el otro. Mientras un camión descarga en M4, no se despacha por ese muelle (el soporte `DSP-M4` se corrió al este). Un segundo camión que llega antes de tiempo espera en el patio. Si la página se recarga a mitad de una recepción, el camión queda *Interrumpido* y se reanuda con las estibas que faltan.
+
 Los códigos de ubicación son los mismos del Centro de Control. Con *Registrar en el inventario* (activo por defecto), cada orden queda en Movimientos (dispositivo `SIM-UNITY`), así Unity y la página muestran lo mismo. Los movimientos que se registran en otras pantallas también aparecen en la escena, hechos por los robots.
 
 ## Conexión con el Centro de Control (Vercel)
@@ -62,7 +74,7 @@ Hay dos formas de conectarla:
 | Girar la cámara | Arrastrar con clic izquierdo o derecho |
 | Mover la cámara | Mayús + arrastrar, o clic central |
 | Acercar | Rueda |
-| Vistas | 1 general · 2 congelado · 3 refrigerado · 4 seco · 5 muelles · 6 proceso |
+| Vistas | 1 general · 2 congelado · 3 refrigerado · 4 seco · 5 muelles · 6 proceso · 7 muelle 4 (recepción) |
 | Detalle | Clic en una estiba o posición libre |
 | Seguir un robot | F (Esc para soltar) |
 | Panel interno | H |
@@ -87,6 +99,10 @@ Colores de la luz de cada robot:
 | `Robot.cs` | Tracción diferencial con perfil trapezoidal (1,5 m/s sin carga, 1,0 m/s con carga, 0,5 m/s²). Se detiene detrás de otro robot. |
 | `RobotAMR.cs` | 4 AMR elevadores de 1.000 × 560 × 330 mm. Entran bajo el soporte y suben la plataforma de 330 a 430 mm. |
 | `RobotAGV.cs` | Apilador de la zona (uno por cuarto). Sube la estiba a 0 / 0,755 / 1,485 m (niveles 1, 2 y 3). |
+| `GestorRecepcion.cs` | Recepción de camiones: llegada, descarga con el AGV de muelle, lecturas, relevo por batería y órdenes de guardado. |
+| `CamionRecepcion.cs` | Tractomula refrigerada de 13,6 m con furgón translúcido, puertas que abren 270° y 33 puestos de estiba. |
+| `RobotMuelle.cs` | AGV de muelle de 0,80 m de ancho y horquillas de 1,15 m; radio de giro cargado 1,40 m, solo gira en el pasillo del muelle. |
+| `PortalRfid.cs` | Antenas RFID y cámara en la puerta del muelle 4; destellan en verde con cada lectura. |
 | `GestorOrdenes.cs` | Valida las órdenes, aparta destinos y reparte soportes, AGV, AMR y muelles por orden de llegada, sin bloqueos. |
 | `PuenteWeb.cs` + `Plugins/WebGL/PuenteWeb.jslib` | Comunicación con la página. |
 | `HudSimulacion.cs`, `CamaraOrbital.cs`, `Entrada.cs` | Panel interno, cámara y entrada. |
@@ -107,6 +123,11 @@ unityInstance.SendMessage("PuenteWeb", "Camara", "CG");
 unityInstance.SendMessage("PuenteWeb", "RecibirOrden", JSON.stringify({ id: "W-3", tipo: "NUEVA", estiba: "EST-1", origen: "REC-B01", destino: "CG-R01-N1-P01", sku: "CG-ALA", lote: "L1", cantidad: 8 }));
 unityInstance.SendMessage("PuenteWeb", "RecibirOrden", JSON.stringify({ id: "W-4", tipo: "TRASLADO", estiba: "EST-1", destino: "RF-R02-N3-P04" }));
 unityInstance.SendMessage("PuenteWeb", "Prueba", "TRASLADO");
+unityInstance.SendMessage("PuenteWeb", "RecibirCamion", JSON.stringify({
+  id: "CAM-261209-1", placa: "TRK-101", proveedor: "Planta de beneficio", hora: "09:00",
+  estibas: [{ codigo: "CAM-261209-1-01", sku: "CG-ALA", producto: "Alas", lote: "L261208-ALA", cantidad: 8, vence: "2027-12-08", peso: 144, zona: "CG" }]
+}));
+unityInstance.SendMessage("PuenteWeb", "Prueba", "CAMION");   // camión de prueba con 12 estibas
 unityInstance.SendMessage("PuenteWeb", "Reiniciar");
 ```
 
@@ -120,7 +141,10 @@ La página escucha `window.addEventListener("simulacion-unity", e => JSON.parse(
 - `LISTO`
 - `SELECCION` (clic en una estiba o posición)
 - `INTERFERENCIA` (algo se tocó; no debería pasar)
-- `ORDEN_ACEPTADA` (con origen y destino definitivos)
+- `ORDEN_ACEPTADA` (con origen y destino definitivos; `recepcion` trae el camión si es el guardado de una estiba recibida)
+- `CAMION` (fase `LLEGANDO`, `ATRACADO`, `DESCARGANDO`, `DESCARGADO`, `LIBERADO`, `COMPLETO` y los conteos `total`, `descargadas`, `leidas`, `guardadas`)
+- `CAMION_RECHAZADO` (con el motivo: no cabe, códigos repetidos…)
+- `LECTURA` (pórtico RFID: estiba, SKU, lote, peso en báscula y temperatura del producto)
 - `ETAPA`
 - `ORDEN_COMPLETADA`
 - `ORDEN_RECHAZADA` (con el motivo)

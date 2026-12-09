@@ -12,17 +12,18 @@ namespace SimulacionBodega
     ///
     /// Página → Unity (WebGL):
     ///   unityInstance.SendMessage("PuenteWeb", "RecibirOrden", json)      // OrdenWeb: NUEVA, TRASLADO, ORGANIZAR, DESPACHAR
+    ///   unityInstance.SendMessage("PuenteWeb", "RecibirCamion", json)     // CamionWeb: camión con su aviso de despacho (muelle 4)
     ///   unityInstance.SendMessage("PuenteWeb", "CargarOcupacion", json)   // OcupacionWeb
     ///   unityInstance.SendMessage("PuenteWeb", "Configurar", json)        // ConfigWeb
-    ///   unityInstance.SendMessage("PuenteWeb", "Prueba", "NUEVA|ORGANIZAR|TRASLADO|DESPACHAR")
-    ///   unityInstance.SendMessage("PuenteWeb", "Camara", "general|proceso|CG|RF|SC|despacho|planta")
+    ///   unityInstance.SendMessage("PuenteWeb", "Prueba", "NUEVA|ORGANIZAR|TRASLADO|DESPACHAR|CAMION")
+    ///   unityInstance.SendMessage("PuenteWeb", "Camara", "general|proceso|CG|RF|SC|despacho|recepcion|planta")
     ///   unityInstance.SendMessage("PuenteWeb", "Reiniciar")
     ///
     /// Unity → página: window recibe el evento "simulacion-unity" con el JSON de EventoWeb en detail.
     /// </summary>
     public class PuenteWeb : MonoBehaviour
     {
-        public const string Version = "2.0.0";
+        public const string Version = "3.0.0";
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void SimEnviarEvento(string json);
@@ -72,6 +73,21 @@ namespace SimulacionBodega
             catch (Exception ex) { Rechazar(null, "JSON de la orden no válido: " + ex.Message); return; }
             string error = gestor.Recibir(d);
             if (error != null) Rechazar(d, error);
+        }
+
+        public void RecibirCamion(string json)
+        {
+            CamionWeb d;
+            try { d = JsonUtility.FromJson<CamionWeb>(json); }
+            catch (Exception ex) { RechazarCamion(null, "JSON del camión no válido: " + ex.Message); return; }
+            var r = GestorRecepcion.Instancia;
+            string error = r == null ? "La recepción de camiones no está lista" : r.Recibir(d);
+            if (error != null) RechazarCamion(d, error);
+        }
+
+        void RechazarCamion(CamionWeb d, string motivo)
+        {
+            Emitir(new EventoWeb { tipo = "CAMION_RECHAZADO", id = d?.id ?? "", camion = d?.id ?? "", texto = motivo, fase = "RECHAZADO" });
         }
 
         public void CargarOcupacion(string json)
@@ -231,7 +247,14 @@ namespace SimulacionBodega
         /// <summary>Orden de prueba sin datos reales: NUEVA, ORGANIZAR, TRASLADO o DESPACHAR.</summary>
         public void Prueba(string tipo)
         {
-            string error = gestor.Prueba((tipo ?? "").Trim().ToUpperInvariant());
+            string t = (tipo ?? "").Trim().ToUpperInvariant();
+            if (t == "CAMION")
+            {
+                string e = GestorRecepcion.Instancia != null ? GestorRecepcion.Instancia.Prueba() : "Sin recepción";
+                if (e != null) RechazarCamion(null, e);
+                return;
+            }
+            string error = gestor.Prueba(t);
             if (error != null) Rechazar(null, error);
         }
 
@@ -242,6 +265,7 @@ namespace SimulacionBodega
 
         public void Reiniciar()
         {
+            if (GestorRecepcion.Instancia != null) GestorRecepcion.Instancia.Reiniciar();
             gestor.Reiniciar();
             sincronizada = false;
             Emitir(new EventoWeb { tipo = "REINICIADA", texto = "Simulación reiniciada" });

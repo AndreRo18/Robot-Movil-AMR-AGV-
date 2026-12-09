@@ -69,6 +69,7 @@ namespace SimulacionBodega
             var puente = new GameObject("PuenteWeb").AddComponent<PuenteWeb>();
             gestor.Iniciar(bodega, puente);
             puente.Iniciar(bodega, gestor, orbital, hud);
+            gameObject.AddComponent<GestorRecepcion>().Iniciar(bodega, gestor, puente);
 
             // Clic para ver el detalle de una estiba o posición
             var seleccion = cam.GetComponent<Seleccion>();

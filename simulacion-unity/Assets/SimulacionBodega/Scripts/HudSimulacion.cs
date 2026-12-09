@@ -95,6 +95,7 @@ namespace SimulacionBodega
                 if (GUILayout.Button("Organizar")) OrdenPrueba("ORGANIZAR");
                 if (GUILayout.Button("Traslado")) OrdenPrueba("TRASLADO");
                 if (GUILayout.Button("Despachar")) OrdenPrueba("DESPACHAR");
+                if (GUILayout.Button("Camión")) puente.Prueba("CAMION");
                 GUILayout.EndHorizontal();
                 var estiloInterf = new GUIStyle(chico);
                 estiloInterf.normal.textColor = Interferencias.Total == 0 ? new Color(0.5f, 0.9f, 0.6f) : new Color(1f, 0.5f, 0.45f);

@@ -42,6 +42,9 @@ namespace SimulacionBodega
         PuenteWeb puente;
         int consecutivo;
 
+        /// <summary>Se llama cuando una orden termina (la recepción cuenta las estibas guardadas).</summary>
+        public event System.Action<Orden> AlCompletar;
+
         public void Iniciar(Bodega b, PuenteWeb p)
         {
             bodega = b;
@@ -210,10 +213,12 @@ namespace SimulacionBodega
         string Completo(Orden o, Estiba e, Ubicacion origen, Ubicacion destino, string codigoDestino)
         {
             if (!string.IsNullOrEmpty(e.Orden)) return $"La estiba {e.Codigo} ya está en la orden {e.Orden}";
-            if (origen.Tipo == TipoUbicacion.Muelle || origen.Tipo == TipoUbicacion.Transferencia)
+            if (origen.Tipo == TipoUbicacion.Muelle || origen.Tipo == TipoUbicacion.Transferencia || origen.Tipo == TipoUbicacion.Camion)
                 return $"La estiba está en {origen.Codigo}; desde ahí no se traslada";
             string err = DestinoValido(destino, codigoDestino, origen);
             if (err != null) return err;
+            if (destino.Tipo == TipoUbicacion.Muelle && destino.Codigo == "DSP-M4" && GestorRecepcion.MuelleOcupado)
+                return "El muelle 4 está recibiendo un camión: despacha por M1, M2 o M3";
             if (destino.Tipo == TipoUbicacion.Muelle && e.EstadoLote == "CADUCADO")
                 return $"La estiba {e.Codigo} está caducada: no se despacha";
             if (destino.Tipo == TipoUbicacion.Rack && e.EstadoLote == "CADUCADO")
@@ -229,6 +234,7 @@ namespace SimulacionBodega
             if (destino == null) return $"La ubicación {codigo} no existe en la simulación";
             if (destino == origen) return "El origen y el destino son el mismo";
             if (destino.Tipo == TipoUbicacion.Transferencia) return $"{destino.Codigo} es un soporte interno; elige un rack, recepción, caducados o un muelle";
+            if (destino.Tipo == TipoUbicacion.Entrada || destino.Tipo == TipoUbicacion.Camion) return $"{destino.Codigo} es del muelle de recepción: ahí solo deja estibas el AGV de muelle";
             if (destino.Tipo != TipoUbicacion.Muelle && !destino.Libre) return $"{destino.Codigo} está ocupada o apartada por otra orden";
             return null;
         }
@@ -341,13 +347,29 @@ namespace SimulacionBodega
             if (e == null) yield break;
             muelle.Ocupante = null;
             e.Ubicacion = null;
+            // El montacargas del cliente la sube al camión (animación sencilla)
+            var puntos = new List<Vector3> { e.transform.position };
             Vector3 a = e.transform.position;
-            Vector3 b = new Vector3(a.x, 0.02f, -0.9f);
-            Vector3 c = new Vector3(a.x, 0.02f, -6.5f);
-            float t = 0f;
-            while (t < 1f) { t += Time.deltaTime / 2.5f; e.transform.position = Vector3.Lerp(a, b, Mathf.SmoothStep(0, 1, t)); yield return null; }
-            t = 0f;
-            while (t < 1f) { t += Time.deltaTime / 2f; e.transform.position = Vector3.Lerp(b, c, Mathf.SmoothStep(0, 1, t)); yield return null; }
+            if (muelle.Codigo == "DSP-M4")
+            {
+                // El soporte de M4 está al este: pasa entre los puestos de entrada y el pasillo del AGV de muelle
+                puntos.Add(new Vector3(a.x, 0.02f, 2.48f));
+                puntos.Add(new Vector3(Bodega.X_MuelleRecepcion, 0.02f, 2.48f));
+                a.x = Bodega.X_MuelleRecepcion;
+            }
+            puntos.Add(new Vector3(a.x, 0.02f, -0.9f));
+            puntos.Add(new Vector3(a.x, 0.02f, -6.5f));
+            for (int i = 1; i < puntos.Count; i++)
+            {
+                float d = Vector3.Distance(puntos[i - 1], puntos[i]);
+                float t = 0f;
+                while (t < 1f)
+                {
+                    t += Time.deltaTime / Mathf.Clamp(d / 2.5f, 0.8f, 3f);
+                    e.transform.position = Vector3.Lerp(puntos[i - 1], puntos[i], Mathf.SmoothStep(0, 1, t));
+                    yield return null;
+                }
+            }
             Destroy(e.gameObject);
         }
 
@@ -367,6 +389,7 @@ namespace SimulacionBodega
             var ev = Evento("ORDEN_COMPLETADA", o, $"Orden {o.D.id} completada en {Time.time - o.Inicio:0} s");
             ev.robot = string.Join(" + ", o.Robots);
             puente.Emitir(ev);
+            AlCompletar?.Invoke(o);
         }
 
         // ----------------------- Recursos y colas -------------------------
@@ -382,23 +405,31 @@ namespace SimulacionBodega
             if (colas.TryGetValue(recurso, out var cola)) cola.Remove(o.D.id);
         }
 
+        /// <summary>
+        /// AMR para un tramo. Las estibas que llegan en camión las guardan AMR-03 y AMR-04 (así la
+        /// recepción no frena los despachos); el resto usa cualquiera, primero AMR-01 y AMR-02.
+        /// </summary>
         IEnumerator TomarAMR(Orden o, Vector3 cerca, Ref<Robot> r)
         {
-            yield return Tomar("AMR", o);
+            bool recepcion = !string.IsNullOrEmpty(o.D.recepcion);
+            string cola = recepcion ? "AMR-REC" : "AMR";
+            yield return Tomar(cola, o);
             Robot elegido = null;
             while (elegido == null)
             {
                 float mejor = float.MaxValue;
-                foreach (var a in bodega.AMRs)
+                for (int i = 0; i < bodega.AMRs.Count; i++)
                 {
-                    if (!a.Disponible) continue;
-                    float dist = Vector3.Distance(a.transform.position, cerca) - a.Bateria * 0.05f;
+                    var a = bodega.AMRs[i];
+                    bool deRecepcion = i >= 2;
+                    if (!a.Disponible || (recepcion && !deRecepcion)) continue;
+                    float dist = Vector3.Distance(a.transform.position, cerca) - a.Bateria * 0.05f + (!recepcion && deRecepcion ? 15f : 0f);
                     if (dist < mejor) { mejor = dist; elegido = a; }
                 }
                 if (elegido == null) yield return null;
             }
             elegido.Asignar(o.D.id);
-            Soltar("AMR", o);
+            Soltar(cola, o);
             r.Valor = elegido;
         }
 
@@ -413,7 +444,8 @@ namespace SimulacionBodega
 
         static EventoWeb Evento(string tipo, Orden o, string texto) => new EventoWeb
         {
-            tipo = tipo, id = o.D.id, tipoOrden = o.D.tipo, texto = texto, externa = o.D.externa,
+            tipo = tipo, id = o.D.id, tipoOrden = o.D.tipo, texto = texto, externa = o.D.externa, recepcion = o.D.recepcion ?? "",
+            producto = o.D.producto ?? "", vence = o.D.vence ?? "", peso = o.D.peso,
             estiba = o.D.estiba ?? "", sku = o.D.sku ?? "", lote = o.D.lote ?? "", cantidad = o.D.cantidad,
             origen = o.D.origen ?? "", destino = o.D.destino ?? "",
             zona = o.Destino != null && o.Destino.Tipo == TipoUbicacion.Rack ? o.Destino.Zona : (o.Origen != null ? o.Origen.Zona : ""),

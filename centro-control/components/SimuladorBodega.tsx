@@ -7,7 +7,12 @@ import { fecha } from "@/lib/formato";
 import { NOMBRE_ZONA, agrupar, ocupacionDe, type EstibaInv, type Linea } from "@/lib/simulacion";
 import { Insignia, Panel, Vacio } from "./ui";
 import { Icono } from "./Icono";
-import { FormOrdenes, type DatosNueva } from "./FormOrdenes";
+import { FormOrdenes, type DatosNueva, type ProductoCat } from "./FormOrdenes";
+import { RecepcionCamiones } from "./RecepcionCamiones";
+import {
+  CAPACIDAD_CAMION, EN_PROCESO, ZONAS_RACK, camionesDelDia, generarAviso, guardarProgramacion, leerProgramacion, nuevoCamion,
+  type CamionProgramado, type FaseCamion, type ZonaRack,
+} from "@/lib/recepcion";
 
 // -----------------------------------------------------------------------------
 // Simulación 3D en Unity (WebGL). La página manda órdenes con SendMessage y
@@ -18,7 +23,7 @@ const BUILD = "/unity/Build";
 const NOMBRE = "simulacion";
 const REFRESCO_MS = 10_000;
 const VISTAS = [
-  ["general", "General"], ["proceso", "Proceso"], ["CG", "Congelados"], ["RF", "Refrigerados"], ["SC", "Secos"], ["despacho", "Muelles"], ["planta", "Planta"],
+  ["general", "General"], ["proceso", "Proceso"], ["CG", "Congelados"], ["RF", "Refrigerados"], ["SC", "Secos"], ["despacho", "Muelles"], ["muelle4", "Muelle 4 (recepción)"], ["planta", "Planta"],
 ] as const;
 
 type UnityInstance = {
@@ -38,7 +43,8 @@ type EventoUnity = {
   tipo: string; id: string; tipoOrden: string; texto: string; robot: string; estiba: string; sku: string; lote: string;
   cantidad: number; origen: string; destino: string; zona: string; colocadas: number; ignoradas: number; version: string;
   ubicacion: string; producto: string; estado: string; vence: string; dias: number; libre: boolean;
-  externa: boolean; peso: number;
+  externa: boolean; peso: number; recepcion: string;
+  camion: string; fase: string; total: number; descargadas: number; leidas: number; guardadas: number; temperatura: number;
   robots: RobotUnity[];
 };
 type EstadoOrden = "ENVIADA" | "EN_CURSO" | "COMPLETADA" | "RECHAZADA";
@@ -48,6 +54,8 @@ type OrdenSim = {
   demo: boolean; lineas: Linea[]; estado: EstadoOrden; etapa: string; robots?: string;
   /** El movimiento ya estaba en el inventario: Unity solo lo anima. */
   externa?: boolean;
+  /** Estiba de un camión: al guardarla se registra su ENTRADA. */
+  recepcion?: string;
   /** Al llegar al muelle también se registra la SALIDA. */
   conSalida?: boolean;
   registro?: { tono: "correcto" | "critico" | "info"; texto: string };
@@ -78,6 +86,8 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const unityRef = useRef<UnityInstance | null>(null);
   const listoRef = useRef(false);
+  /** Versión del build de Unity (la recepción de camiones necesita la 3 o superior). */
+  const versionRef = useRef("");
   const sincronizadoRef = useRef(false);
   const ordenesRef = useRef(new Map<string, OrdenSim>());
   const [, refrescar] = useReducer((x: number) => x + 1, 0);
@@ -108,6 +118,24 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
   const [actualizado, setActualizado] = useState("");
   const [zonas, setZonas] = useState<OcupacionZona[]>([]);
   const [seleccion, setSeleccion] = useState<EventoUnity | null>(null);
+
+  // Camiones de recepción programados (se guardan en este navegador)
+  const [camiones, setCamionesEstado] = useState<CamionProgramado[]>([]);
+  const camionesRef = useRef<CamionProgramado[]>([]);
+  /** Conteos de la simulación que ya traía el camión antes de reanudar. */
+  const baseRef = useRef(new Map<string, number>());
+  function setCamiones(f: (l: CamionProgramado[]) => CamionProgramado[]) {
+    camionesRef.current = f(camionesRef.current);
+    setCamionesEstado(camionesRef.current);
+    guardarProgramacion(camionesRef.current);
+  }
+  function cambiarCamion(id: string, f: (c: CamionProgramado) => Partial<CamionProgramado>) {
+    setCamiones((l) => l.map((c) => (c.id === id ? { ...c, ...f(c) } : c)));
+  }
+  useEffect(() => {
+    camionesRef.current = leerProgramacion();
+    setCamionesEstado(camionesRef.current);
+  }, []);
 
     const [aviso, setAviso] = useState<{ tono: string; texto: string } | null>(null);
 
@@ -222,6 +250,118 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
     if (filas) enviarOcupacion(filas);
   }
 
+  // ----------------------------- Recepción ------------------------------
+  const FASES: FaseCamion[] = ["LLEGANDO", "ATRACADO", "DESCARGANDO", "DESCARGADO", "LIBERADO", "COMPLETO"];
+
+  function manejarCamion(ev: EventoUnity) {
+    const base = baseRef.current.get(ev.camion) ?? 0;
+    const fase = ev.fase === "EN_COLA" ? "EN_PATIO" : (FASES as string[]).includes(ev.fase) ? (ev.fase as FaseCamion) : undefined;
+    const existe = camionesRef.current.some((c) => c.id === ev.camion);
+    if (existe)
+      cambiarCamion(ev.camion, (c) => ({
+        ...(fase ? { fase } : {}),
+        descargadas: base + ev.descargadas, leidas: base + ev.leidas, guardadas: base + ev.guardadas, mensaje: ev.texto,
+        ...(fase === "LLEGANDO" && !c.inicio ? { inicio: hora() } : {}),
+        ...(fase === "COMPLETO" ? { fin: hora() } : {}),
+      }));
+    anotar(ev.texto, fase === "COMPLETO" ? "correcto" : undefined);
+    if (fase === "COMPLETO" && existe) {
+      const c = camionesRef.current.find((x) => x.id === ev.camion);
+      if (c && registrarRef.current)
+        setAviso({ tono: c.errores ? "advertencia" : "correcto", texto: `${c.id}: ${c.registradas.length} de ${c.estibas.length} estibas registradas en el inventario.` });
+    }
+  }
+
+  /** La estiba del camión quedó en su rack: ENTRADA en el inventario con los datos del aviso. */
+  async function registrarRecepcion(o: OrdenSim, destino: string) {
+    const c = camionesRef.current.find((x) => x.id === o.recepcion);
+    const e = c?.estibas.find((x) => x.codigo === o.estiba);
+    if (!c || !e) {
+      practicaRef.current = true;
+      actualizar(o.id, { registro: { tono: "info", texto: "Camión de prueba: no se registra" } });
+      return;
+    }
+    if (!registrarRef.current) {
+      practicaRef.current = true;
+      actualizar(o.id, { registro: { tono: "info", texto: "Modo práctica: no se registró" } });
+      return;
+    }
+    try {
+      await api("POST", "/api/v1/movimientos", {
+        tipo: "ENTRADA", sku: e.sku, lote: e.lote, cantidad: e.cantidad, destino, estiba: e.codigo,
+        fecha_produccion: e.produccion, fecha_vencimiento: e.vence || undefined,
+        dispositivo: "SIM-UNITY", referencia: `${e.codigo}-E`, motivo: `Recepción ${c.id} (${c.placa}, ${c.proveedor})`,
+      });
+      cambiarCamion(c.id, (x) => ({ registradas: x.registradas.includes(e.codigo) ? x.registradas : [...x.registradas, e.codigo] }));
+      actualizar(o.id, { registro: { tono: "correcto", texto: `ENTRADA registrada en ${destino}` } });
+    } catch (err) {
+      const texto = err instanceof ErrorCliente ? err.message : String(err);
+      cambiarCamion(c.id, (x) => ({ errores: x.errores + 1 }));
+      actualizar(o.id, { registro: { tono: "critico", texto: `No se registró: ${texto}` } });
+      anotar(`${e.codigo}: error al registrar la entrada (${texto})`, "critico");
+    }
+    const filas = await cargarExistencias();
+    if (filas) enviarOcupacion(filas);
+  }
+
+  function programarCamion(fecha: string, horaLlegada: string, placa: string, proveedor: string, mezcla: Record<ZonaRack, number>) {
+    const delDia = camionesRef.current.filter((c) => c.fecha === fecha);
+    const numero = delDia.reduce((m, c) => Math.max(m, Number(c.id.split("-").pop()) || 0), 0) + 1;
+    if (delDia.some((c) => c.hora === horaLlegada)) return `Ya hay un camión programado a las ${horaLlegada}: el muelle 4 recibe uno a la vez.`;
+    setCamiones((l) => [...l, nuevoCamion(fecha, numero, horaLlegada, placa, proveedor, mezcla)]);
+    return null;
+  }
+
+  function diaEjemplo(fecha: string) {
+    setCamiones((l) => [...l.filter((c) => c.fecha !== fecha), ...camionesDelDia(fecha)]);
+  }
+
+  async function iniciarCamion(id: string): Promise<string | null> {
+    let c = camionesRef.current.find((x) => x.id === id);
+    if (!c) return "No encontré el camión";
+    if (!listoRef.current) return "La simulación no está cargada";
+    if (Number(versionRef.current.split(".")[0] || 0) < 3)
+      return `La simulación publicada es la versión ${versionRef.current || "anterior"}: compila en Unity la versión 3 (menú Simulación bodega › 2. Construir WebGL) y súbela para recibir camiones.`;
+    if (c.estibas.length === 0) {
+      try {
+        const productos = await api<ProductoCat[]>("GET", "/api/v1/productos");
+        const estibas = generarAviso(c, productos.filter((x) => x.activo !== false));
+        cambiarCamion(id, () => ({ estibas }));
+        c = { ...c, estibas };
+      } catch (e) {
+        return `No se pudo armar el aviso: ${(e as Error).message}`;
+      }
+    }
+    // Solo lo que aún no está en el inventario (al reanudar)
+    const enInventario = new Set(existencias.map((f) => f.estiba_codigo).filter(Boolean));
+    const porEnviar = c.estibas.filter((e) => !c!.registradas.includes(e.codigo) && !enInventario.has(e.codigo));
+    if (porEnviar.length === 0) {
+      cambiarCamion(id, () => ({ fase: "COMPLETO", mensaje: "Todas las estibas ya están en el inventario" }));
+      return null;
+    }
+    if (porEnviar.length > CAPACIDAD_CAMION) return `Un furgón lleva máximo ${CAPACIDAD_CAMION} estibas`;
+    // Cupo según el Centro de Control
+    for (const z of ZONAS_RACK) {
+      const oz = zonas.find((x) => x.codigo === z);
+      const necesita = porEnviar.filter((e) => e.zona === z).length;
+      if (oz && necesita > oz.ubicaciones - oz.ocupadas)
+        return `No caben: ${NOMBRE_ZONA[z]} tiene ${oz.ubicaciones - oz.ocupadas} posiciones libres y el camión trae ${necesita}.`;
+    }
+    baseRef.current.set(id, c.estibas.length - porEnviar.length);
+    cambiarCamion(id, () => ({ fase: "EN_PATIO", mensaje: "Aviso enviado a la simulación", descargadas: 0, leidas: 0, guardadas: 0, errores: 0 }));
+    const ok = enviar("RecibirCamion", {
+      id: c.id, placa: c.placa, proveedor: c.proveedor, hora: c.hora,
+      estibas: porEnviar.map((e) => ({ codigo: e.codigo, sku: e.sku, producto: e.producto, lote: e.lote, cantidad: e.cantidad, vence: e.vence, peso: e.peso, zona: e.zona })),
+    });
+    if (!ok) return "La simulación no está cargada";
+    anotar(`${c.id}: aviso con ${porEnviar.length} estibas enviado al muelle 4`);
+    return null;
+  }
+
+  function quitarCamion(id: string) {
+    setCamiones((l) => l.filter((c) => c.id !== id));
+  }
+
   // Eventos que llegan de Unity. Se guarda la versión más reciente en un ref
   // para que el listener (registrado una vez) no use estados viejos.
   const manejarRef = useRef<(e: EventoUnity) => void>(() => {});
@@ -230,6 +370,7 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
     switch (ev.tipo) {
       case "LISTO":
         listoRef.current = true;
+        versionRef.current = ev.version ?? "";
         setEstado("lista");
         anotar(`Simulación lista (versión ${ev.version})`, "correcto");
         setTimeout(sincronizar, 0);
@@ -246,9 +387,31 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
       case "INTERFERENCIA":
         anotar(ev.texto, "critico");
         break;
+      case "CAMION":
+        manejarCamion(ev);
+        break;
+      case "CAMION_RECHAZADO":
+        if (ev.camion) cambiarCamion(ev.camion, () => ({ fase: "RECHAZADO", mensaje: ev.texto }));
+        anotar(`Camión rechazado: ${ev.texto}`, "critico");
+        setAviso({ tono: "critico", texto: ev.texto });
+        break;
+      case "LECTURA":
+        cambiarCamion(ev.camion, (c) => ({
+          lecturas: [{ codigo: ev.estiba, sku: ev.sku, peso: ev.peso, temperatura: ev.temperatura, hora: hora() }, ...c.lecturas].slice(0, 5),
+        }));
+        anotar(`${ev.texto} · ${Math.round(ev.peso)} kg · ${ev.temperatura.toFixed(1)} °C (${ev.robot})`);
+        break;
       case "ORDEN_ACEPTADA":
         if (o) actualizar(ev.id, { estado: "EN_CURSO", etapa: "Aceptada", estiba: ev.estiba, origen: ev.origen, destino: ev.destino });
-        else {
+        else if (ev.recepcion) {
+          // Guardado de una estiba recibida en camión: al terminar se registra su ENTRADA
+          ordenesRef.current.set(ev.id, {
+            id: ev.id, tipo: "TRASLADO", estiba: ev.estiba, estibaReal: ev.estiba, origen: ev.origen, destino: ev.destino,
+            demo: false, recepcion: ev.recepcion, lineas: [{ sku: ev.sku, lote: ev.lote, cantidad: ev.cantidad }],
+            estado: "EN_CURSO", etapa: "Guardado de recepción",
+          });
+          refrescar();
+        } else {
           // Orden que nació en Unity: un cambio del inventario que se anima (externa) o una prueba
           ordenesRef.current.set(ev.id, {
             id: ev.id, tipo: ev.tipoOrden as TipoOrden, estiba: ev.estiba, estibaReal: "", origen: ev.origen, destino: ev.destino,
@@ -273,13 +436,17 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
         ordenesRef.current.set(ev.id, terminada);
         refrescar();
         anotar(`${ev.texto} (${ev.robot})`, "correcto");
-        if (o.externa) actualizar(ev.id, { registro: { tono: "info", texto: "Ya estaba en el inventario" } });
+        if (o.recepcion) void registrarRecepcion(terminada, ev.destino);
+        else if (o.externa) actualizar(ev.id, { registro: { tono: "info", texto: "Ya estaba en el inventario" } });
         else if (o.demo) { practicaRef.current = true; actualizar(ev.id, { registro: { tono: "info", texto: "Prueba: no se registra" } }); }
         else if (!registrarRef.current) { practicaRef.current = true; actualizar(ev.id, { registro: { tono: "info", texto: "Modo práctica: no se registró" } }); }
         else void registrarEnInventario(terminada);
         break;
       }
       case "REINICIADA":
+        setCamiones((l) => l.map((c) => (EN_PROCESO.includes(c.fase)
+          ? { ...c, fase: "INTERRUMPIDO" as const, mensaje: "La simulación se reinició: reanuda con las estibas que faltan" }
+          : c)));
         for (const x of ordenesRef.current.values())
           if (x.estado === "ENVIADA" || x.estado === "EN_CURSO") ordenesRef.current.set(x.id, { ...x, estado: "RECHAZADA", etapa: "Cancelada al reiniciar" });
         refrescar();
@@ -524,7 +691,7 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
           </div>
         </section>
 
-        <Panel titulo="Robots" icono="robot" extra={<span className="chico secundario">4 AMR · 3 AGV</span>} sinCuerpo>
+        <Panel titulo="Robots" icono="robot" extra={<span className="chico secundario">4 AMR · 3 AGV · 2 AGV de muelle</span>} sinCuerpo>
           {robots.length === 0 ? <Vacio titulo="Sin datos de los robots">Aparecen cuando la simulación está cargada.</Vacio> : (
             <div className="tabla-marco">
               <table className="tabla">
@@ -532,7 +699,7 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
                 <tbody>
                   {robots.map((r) => (
                     <tr key={r.id}>
-                      <td><strong className="codigo">{r.id}</strong><br /><span className="secundario chico">{r.tipo === "AGV" ? `Almacenamiento · ${NOMBRE_ZONA[r.zona] ?? r.zona}` : "Transporte"}</span></td>
+                      <td><strong className="codigo">{r.id}</strong><br /><span className="secundario chico">{r.tipo === "AGV" ? `Almacenamiento · ${NOMBRE_ZONA[r.zona] ?? r.zona}` : r.tipo === "AGV-M" ? "Descarga de camiones · muelle 4" : ["AMR-03", "AMR-04"].includes(r.id) ? "Transporte · recepción" : "Transporte · despacho"}</span></td>
                       <td><Insignia tono={r.estado === "Disponible" ? "correcto" : r.estado === "Esperando paso" ? "advertencia" : "primario"}>{r.estado}</Insignia></td>
                       <td className="codigo">{r.carga || "—"}</td>
                       <td className="codigo chico">{r.orden || "—"}</td>
@@ -612,6 +779,12 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
           </Panel>
         )}
 
+        <RecepcionCamiones
+          lista={lista} registrar={registrar} camiones={camiones} zonas={zonas}
+          onProgramar={programarCamion} onIniciar={iniciarCamion} onQuitar={quitarCamion} onDiaEjemplo={diaEjemplo}
+          onVer={() => enviar("Camara", "muelle4")}
+        />
+
         <FormOrdenes
           lista={lista} registrar={registrar} estibas={estibas} existencias={existencias}
           enOrden={estibasEnOrden} apartadas={apartadas}
@@ -655,6 +828,7 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
                     <span className="codigo">{o.estiba || "…"}</span>
                     {o.demo && <Insignia>Prueba</Insignia>}
                     {o.externa && <Insignia tono="info">Del inventario</Insignia>}
+                    {o.recepcion && <Insignia tono="info">Recepción</Insignia>}
                   </div>
                   <div className="chico"><span className="codigo">{o.origen || "?"}</span> → <span className="codigo">{o.destino || "?"}</span></div>
                   <div className="chico secundario">{o.etapa}</div>
