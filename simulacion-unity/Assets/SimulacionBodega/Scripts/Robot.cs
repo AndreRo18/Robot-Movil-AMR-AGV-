@@ -62,6 +62,8 @@ namespace SimulacionBodega
         Coroutine regreso;
 
         float VelocidadMaxima => Carga != null ? VelocidadCargado : VelocidadVacio;
+        /// <summary>% de batería por metro recorrido.</summary>
+        protected virtual float ConsumoPorMetro => Carga != null ? 0.03f : 0.02f;
 
         public virtual void Iniciar(Bodega b, string id, string zona, string nodoBase, float rumbo)
         {
@@ -123,6 +125,15 @@ namespace SimulacionBodega
             yield return Girar(RumboBase);
             Estado = "Disponible";
             regreso = null;
+        }
+
+        /// <summary>Va a su base y se orienta, sin soltar la asignación (relevo por batería).</summary>
+        public IEnumerator Estacionar()
+        {
+            Estado = "Va a cargar batería";
+            yield return IrANodo(NodoBase);
+            yield return Girar(RumboBase);
+            Estado = "Cargando batería";
         }
 
         /// <summary>Vuelve al estado inicial de inmediato (botón reiniciar).</summary>
@@ -320,7 +331,7 @@ namespace SimulacionBodega
                 float paso = Mathf.Min(velocidad * dt, restante);
                 recorrido += paso;
                 transform.position = inicio + dir * recorrido;
-                Bateria = Mathf.Max(0f, Bateria - paso * (Carga != null ? 0.03f : 0.02f));
+                Bateria = Mathf.Max(0f, Bateria - paso * ConsumoPorMetro);
                 alAvanzar?.Invoke(recorrido);
                 yield return null;
             }

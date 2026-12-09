@@ -25,6 +25,7 @@ namespace SimulacionBodega
         public string vence;
         public string estado;
         public float peso;       // kg de la carga
+        public string recepcion; // id del camión cuando la orden guarda una estiba recibida (la página registra la ENTRADA)
     }
 
     /// <summary>Estiba existente en el inventario real, para dibujar la bodega como está.</summary>
@@ -41,6 +42,31 @@ namespace SimulacionBodega
         public string vence;     // fecha de vencimiento (AAAA-MM-DD)
         public int dias;         // días para vencer (negativo = ya venció)
         public float peso;       // kg de la carga (sin la estiba)
+    }
+
+    /// <summary>Estiba que trae un camión (aviso de despacho del proveedor).</summary>
+    [Serializable]
+    public class EstibaCamionWeb
+    {
+        public string codigo;    // SSCC o código del proveedor; es el código con que queda en el inventario
+        public string sku;
+        public string producto;
+        public string lote;
+        public int cantidad;
+        public string vence;
+        public float peso;
+        public string zona;      // CG | RF | SC (si viene vacía se deduce del SKU)
+    }
+
+    /// <summary>Camión que llega al muelle de recepción (M4) con su aviso de despacho.</summary>
+    [Serializable]
+    public class CamionWeb
+    {
+        public string id;          // CAM-0909-1
+        public string placa;
+        public string proveedor;
+        public string hora;        // hora programada (texto)
+        public EstibaCamionWeb[] estibas;
     }
 
     [Serializable]
@@ -65,7 +91,7 @@ namespace SimulacionBodega
     public class RobotWeb
     {
         public string id;
-        public string tipo;      // AMR | AGV
+        public string tipo;      // AMR | AGV | AGV-M (AGV de muelle)
         public string zona;
         public string estado;
         public string orden;
@@ -79,7 +105,7 @@ namespace SimulacionBodega
     [Serializable]
     public class EventoWeb
     {
-        public string tipo;      // LISTO, SELECCION, INTERFERENCIA, ORDEN_ACEPTADA, ORDEN_RECHAZADA, ETAPA, ORDEN_COMPLETADA, OCUPACION, ROBOTS, REINICIADA
+        public string tipo;      // LISTO, CAMION, LECTURA, SELECCION, INTERFERENCIA, ORDEN_ACEPTADA, ORDEN_RECHAZADA, ETAPA, ORDEN_COMPLETADA, OCUPACION, ROBOTS, REINICIADA
         public string id;
         public string tipoOrden;
         public string texto;
@@ -102,6 +128,15 @@ namespace SimulacionBodega
         public bool libre;
         public bool externa;
         public float peso;
+        public string recepcion;     // id del camión (órdenes que guardan estibas recibidas)
+        // Recepción de camiones (CAMION y LECTURA)
+        public string camion;
+        public string fase;          // LLEGANDO, ATRACADO, DESCARGANDO, DESCARGADO, LIBERADO, COMPLETO
+        public int total;
+        public int descargadas;
+        public int leidas;
+        public int guardadas;
+        public float temperatura;
         public RobotWeb[] robots;
     }
 }

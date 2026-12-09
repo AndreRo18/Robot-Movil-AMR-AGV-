@@ -22,7 +22,7 @@ namespace SimulacionBodega
         static readonly Color Amarillo = Paleta.Hex("#FFC000");
         static readonly Color Cian = Paleta.Hex("#00B0F0");
 
-        public static readonly string[] NombreMuelle = { "Supermercados", "Distribuidores y tiendas", "Pollerías y restaurantes", "Uso industrial" };
+        public static readonly string[] NombreMuelle = { "Supermercados", "Distribuidores y tiendas", "Pollerías y restaurantes", "Recepción de camiones" };
         public static readonly Color[] ColorMuelle = { Paleta.Hex("#2E75B6"), Paleta.Hex("#70AD47"), Paleta.Hex("#ED7D31"), Paleta.Hex("#7030A0") };
 
         public static void Construir(Transform padre)
@@ -212,19 +212,28 @@ namespace SimulacionBodega
                 B(t, c, xc - 1300, xc - 1200, 600, 5600, 0, 8);
                 B(t, c, xc + 1200, xc + 1300, 600, 5600, 0, 8);
                 B(t, c, xc - 1300, xc + 1300, 5500, 5600, 0, 8);
-                B(t, c, xc - 600, xc + 600, 1800, 1860, 0, 8);
-                B(t, c, xc - 600, xc + 600, 3340, 3400, 0, 8);
-                B(t, c, xc - 600, xc - 540, 1800, 3400, 0, 8);
-                B(t, c, xc + 540, xc + 600, 1800, 3400, 0, 8);
-                // Letrero
+                // Recuadro del soporte de despacho (en M4 el soporte está corrido al este y el frente es de recepción)
+                if (i < 3)
+                {
+                    B(t, c, xc - 600, xc + 600, 1800, 1860, 0, 8);
+                    B(t, c, xc - 600, xc + 600, 3340, 3400, 0, 8);
+                    B(t, c, xc - 600, xc - 540, 1800, 3400, 0, 8);
+                    B(t, c, xc + 540, xc + 600, 1800, 3400, 0, 8);
+                }
+                // Letrero (en M4, más al este: por ahí baja el AMR al puesto M4-E3)
+                float dx = i == 3 ? 400 : 0;
                 solido = "letrero del muelle";
-                B(t, Gris, xc + 1500, xc + 1580, 5520, 5600, 0, 2600);
+                B(t, Gris, xc + 1500 + dx, xc + 1580 + dx, 5520, 5600, 0, 2600);
                 solido = null;
-                B(t, c, xc + 700, xc + 1900, 5520, 5580, 2600, 3200);
-                Paleta.Texto($"M{i + 1}", t, new Vector3((xc + 1300) / 1000f, 2.9f, 5.51f), 0.4f, Color.white, false);
+                B(t, c, xc + 700 + dx, xc + 1900 + dx, 5520, 5580, 2600, 3200);
+                Paleta.Texto($"M{i + 1}", t, new Vector3((xc + 1300 + dx) / 1000f, 2.9f, 5.51f), 0.4f, Color.white, false);
+                if (i == 3) PortalRfid.Construir(t, xc);
                 Etiqueta(t, $"MUELLE {i + 1} · {NombreMuelle[i].ToUpperInvariant()}", xc, 900, 0.22f, Paleta.Oscuro);
             }
         }
+
+        /// <summary>Hace parpadear el pórtico RFID del muelle 4 (lectura de una estiba).</summary>
+        public static void DestellarPortal() => PortalRfid.Instancia?.Destellar();
 
         static void Camiones(Transform t)
         {
