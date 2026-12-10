@@ -23,6 +23,7 @@ type Props = {
   onIniciar: (id: string) => Promise<string | null>;
   onQuitar: (id: string) => void;
   onDiaEjemplo: (fecha: string) => void;
+  onLlegaAhora: (cantidad: number) => Promise<string | null>;
   onVer: () => void;
 };
 
@@ -46,6 +47,18 @@ export function RecepcionCamiones(p: Props) {
   const [mezcla, setMezcla] = useState<Record<ZonaRack, number>>({ CG: 11, RF: 11, SC: 11 });
   const [aviso, setAviso] = useState<{ tono: string; texto: string } | null>(null);
   const [enviando, setEnviando] = useState("");
+  const [cantidadAhora, setCantidadAhora] = useState(33);
+
+  async function llegaAhora() {
+    setEnviando("ahora");
+    setAviso(null);
+    const error = await p.onLlegaAhora(cantidadAhora);
+    setEnviando("");
+    setAviso(error
+      ? { tono: "critico", texto: error }
+      : { tono: "correcto", texto: `Llegó un camión con ${cantidadAhora} estibas: míralo en el muelle 4.` });
+    if (!error) setFecha(hoyISO());
+  }
 
   const delDia = p.camiones.filter((c) => c.fecha === fecha).sort((a, b) => a.hora.localeCompare(b.hora));
   const total = totalMezcla(mezcla);
@@ -85,6 +98,20 @@ export function RecepcionCamiones(p: Props) {
           ? "Cada estiba guardada queda como ENTRADA en el inventario."
           : "Modo práctica: no se registra en el inventario."}
       </p>
+
+      <div className="sim-llega">
+        <button className="boton sim-boton-camion" disabled={!p.lista || enviando === "ahora"} onClick={llegaAhora}>
+          <Icono nombre="camion" tamano={18} />{enviando === "ahora" ? "Enviando camión…" : "Llega un camión ahora"}
+        </button>
+        <label className="chico">
+          con{" "}
+          <select value={cantidadAhora} onChange={(e) => setCantidadAhora(Number(e.target.value))} aria-label="Estibas del camión">
+            {[6, 12, 24, 33].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>{" "}
+          estibas
+        </label>
+        {!p.lista && <span className="chico secundario">Espera a que cargue la simulación.</span>}
+      </div>
 
       <div className="sim-cupo">
         {ZONAS_RACK.map((z) => (
