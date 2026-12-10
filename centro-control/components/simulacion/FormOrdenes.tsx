@@ -6,8 +6,8 @@ import type { CeldaMapa, Existencia } from "@/lib/tipos";
 import {
   CADUCADOS, MUELLES, NOMBRE_ZONA, PUESTO_BRAZO, RECEPCION, ZONA_DE_CLASE, codigoEstiba, hoyISO, type EstibaInv,
 } from "@/lib/simulacion";
-import { Panel } from "./ui";
-import { Icono } from "./Icono";
+import { Panel } from "@/components/ui";
+import { Icono } from "@/components/ui/Icono";
 
 // -----------------------------------------------------------------------------
 // Formulario para escribir órdenes desde la página: nueva estiba (entrada),

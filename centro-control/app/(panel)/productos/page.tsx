@@ -4,7 +4,7 @@ import { umbralesVencimiento } from "@/lib/repos/inventario";
 import { usuarioDePagina } from "@/lib/pagina";
 import { ETIQUETA, n } from "@/lib/formato";
 import { Clase, Encabezado, Insignia, Panel } from "@/components/ui";
-import { EditorCliente, EditorLimites, EditorVencimiento, FormProducto } from "@/components/Catalogo";
+import { EditorCliente, EditorLimites, EditorVencimiento, FormProducto } from "@/components/catalogo/Productos";
 import { listarClientes } from "@/lib/repos/clientes";
 
 export const metadata: Metadata = { title: "Productos" };

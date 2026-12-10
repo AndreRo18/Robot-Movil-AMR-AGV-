@@ -5,7 +5,7 @@ import { usuarioDePagina } from "@/lib/pagina";
 import { fecha, kg, n } from "@/lib/formato";
 import type { Existencia } from "@/lib/tipos";
 import { Encabezado, Panel, Vacio } from "@/components/ui";
-import { BotonTrasladar } from "@/components/BotonTrasladar";
+import { BotonTrasladar } from "@/components/inventario/BotonTrasladar";
 
 export const metadata: Metadata = { title: "Caducados" };
 

@@ -5,7 +5,7 @@ import { resumen, umbralesVencimiento } from "@/lib/repos/inventario";
 import { plano, usuarioDePagina } from "@/lib/pagina";
 import { ETIQUETA } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, Severidad, Vacio } from "@/components/ui";
-import { BotonTrasladar } from "@/components/BotonTrasladar";
+import { BotonTrasladar } from "@/components/inventario/BotonTrasladar";
 
 export const metadata: Metadata = { title: "Alertas" };
 

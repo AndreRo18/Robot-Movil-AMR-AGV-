@@ -6,7 +6,7 @@ import { plano, usuarioDePagina } from "@/lib/pagina";
 import { filtrosStock } from "@/lib/validacion";
 import { ETIQUETA, fecha, fechaHora, kg, n } from "@/lib/formato";
 import { Clase, Encabezado, Estado, EstadoLote, Nivel, Panel, Vacio } from "@/components/ui";
-import { Icono } from "@/components/Icono";
+import { Icono } from "@/components/ui/Icono";
 
 export const metadata: Metadata = { title: "Inventario" };
 

@@ -6,7 +6,7 @@ import { listar as listarMovimientos } from "@/lib/repos/movimientos";
 import { usuarioDePagina } from "@/lib/pagina";
 import { ETIQUETA, fechaHora, kg, n, n1, temperatura } from "@/lib/formato";
 import { AccionRapida, Encabezado, Indicador, Panel, Severidad, TipoMovimiento, Vacio } from "@/components/ui";
-import { BotonTrasladar } from "@/components/BotonTrasladar";
+import { BotonTrasladar } from "@/components/inventario/BotonTrasladar";
 
 export const metadata: Metadata = { title: "Tablero" };
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Icono } from "./Icono";
+import { Icono } from "@/components/ui/Icono";
 import { api } from "@/lib/cliente";
 
 type Enlace = { href: string; texto: string; icono: string; contador?: number; tono?: string };

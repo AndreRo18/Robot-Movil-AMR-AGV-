@@ -5,8 +5,8 @@ import { api, ErrorCliente } from "@/lib/cliente";
 import type { Existencia, OcupacionZona } from "@/lib/tipos";
 import { fecha } from "@/lib/formato";
 import { NOMBRE_ZONA, agrupar, hoyISO, ocupacionDe, type EstibaInv, type Linea } from "@/lib/simulacion";
-import { Insignia, Panel, Vacio } from "./ui";
-import { Icono } from "./Icono";
+import { Insignia, Panel, Vacio } from "@/components/ui";
+import { Icono } from "@/components/ui/Icono";
 import { FormOrdenes, type DatosNueva, type ProductoCat } from "./FormOrdenes";
 import { RecepcionCamiones } from "./RecepcionCamiones";
 import {

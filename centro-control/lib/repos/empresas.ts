@@ -73,7 +73,7 @@ export async function fijarEmpresaActiva(usuarioId: number, empresaId: number) {
  * La persona que aún no pertenece a ninguna empresa registra la suya:
  * se crea con la bodega estándar y ella queda como administradora.
  */
-export async function registrarEmpresaPropia(usuarioId: number, d: { nombre: string; nit?: string; sector?: string }) {
+export async function registrarBodegaPropia(usuarioId: number, d: { nombre: string; nit?: string; sector?: string }) {
   const empresa = await crearEmpresa({ ...d, bodega_estandar: true }, usuarioId);
   await consulta(
     `INSERT INTO membresias (usuario_id, empresa_id, rol) VALUES ($1, $2, 'admin')

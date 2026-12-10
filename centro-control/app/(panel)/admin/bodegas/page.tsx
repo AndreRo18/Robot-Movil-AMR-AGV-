@@ -3,11 +3,11 @@ import { listarEmpresas } from "@/lib/repos/empresas";
 import { usuarioDePagina } from "@/lib/pagina";
 import { fechaHora, n } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso } from "@/components/ui";
-import { EstadoEmpresa, FormEmpresa } from "@/components/Administracion";
+import { EstadoBodega, FormBodega } from "@/components/admin/Bodegas";
 
 export const metadata: Metadata = { title: "Bodegas" };
 
-export default async function Empresas() {
+export default async function Bodegas() {
   const yo = await usuarioDePagina();
   if (!yo.superadmin) return <SinAcceso />;
   const empresas = await listarEmpresas();
@@ -19,8 +19,8 @@ export default async function Empresas() {
         descripcion="Cada bodega es un espacio cerrado con su propio dueño: catálogo, clientes, inventario, equipo y robots. Ninguna bodega ve los datos de otra. Las bodegas también se registran solas al ingresar."
       />
       <div className="pila">
-        <Panel titulo="Nueva empresa" icono="mas">
-          <FormEmpresa invita={yo.nombre} />
+        <Panel titulo="Nueva bodega" icono="mas">
+          <FormBodega invita={yo.nombre} />
         </Panel>
         <Panel titulo="Bodegas en la plataforma" icono="empresas" extra={<span className="chico secundario">{empresas.length}</span>} sinCuerpo>
           <div className="tabla-marco">
@@ -42,7 +42,7 @@ export default async function Empresas() {
                     <td className="num">{n(e.ubicaciones)}</td>
                     <td className="secundario">{fechaHora(e.creado)}</td>
                     <td>{e.activa ? <Insignia tono="correcto">Activa</Insignia> : <Insignia>Suspendida</Insignia>}</td>
-                    <td><EstadoEmpresa id={e.id} activa={e.activa} /></td>
+                    <td><EstadoBodega id={e.id} activa={e.activa} /></td>
                   </tr>
                 ))}
               </tbody>

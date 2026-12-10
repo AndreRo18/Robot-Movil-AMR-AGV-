@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/cliente";
 import type { Celda, Respuesta } from "@/lib/asistente/tipos";
-import { Icono } from "./Icono";
+import { Icono } from "@/components/ui/Icono";
 
 type Mensaje =
   | { id: number; de: "persona"; texto: string }
@@ -14,7 +14,7 @@ type Mensaje =
 /**
  * Asistente de bodega flotante: un círculo abajo a la derecha que abre una mini
  * ventana de chat. La persona pregunta en español y el asistente responde con los
- * datos de la empresa activa (POST /api/v1/asistente). Está en todas las pantallas
+ * datos de la bodega activa (POST /api/v1/asistente). Está en todas las pantallas
  * del panel y la conversación se conserva mientras la pestaña esté abierta.
  */
 export function Asistente({ empresaId }: { empresaId: number }) {
@@ -40,7 +40,7 @@ export function Asistente({ empresaId }: { empresaId: number }) {
     setBienvenida(null);
   }, [clave]);
 
-  // Al abrir por primera vez, pide el saludo con preguntas armadas con los datos de la empresa
+  // Al abrir por primera vez, pide el saludo con preguntas armadas con los datos de la bodega
   useEffect(() => {
     if (!abierto || bienvenida) return;
     api<Respuesta>("GET", "/api/v1/asistente")

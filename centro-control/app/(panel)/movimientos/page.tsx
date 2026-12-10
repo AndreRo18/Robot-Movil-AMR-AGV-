@@ -6,7 +6,7 @@ import { plano, usuarioDePagina } from "@/lib/pagina";
 import { filtrosMovimientos } from "@/lib/validacion";
 import { ETIQUETA, fechaHora, n } from "@/lib/formato";
 import { Encabezado, Panel, TipoMovimiento, Vacio } from "@/components/ui";
-import { FormMovimiento } from "@/components/FormMovimiento";
+import { FormMovimiento } from "@/components/inventario/FormMovimiento";
 
 export const metadata: Metadata = { title: "Movimientos" };
 

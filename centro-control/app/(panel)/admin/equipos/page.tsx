@@ -3,7 +3,7 @@ import { listarApiKeys } from "@/lib/repos/usuarios";
 import { usuarioDePagina } from "@/lib/pagina";
 import { fechaHora, hace } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso, Vacio } from "@/components/ui";
-import { FormEquipo, RevocarClave } from "@/components/Administracion";
+import { FormEquipo, RevocarClave } from "@/components/admin/Robots";
 
 export const metadata: Metadata = { title: "Robots y claves" };
 
@@ -17,7 +17,7 @@ export default async function Equipos() {
       <Encabezado
         empresa={yo.empresa.nombre}
         titulo="Robots y claves"
-        descripcion="El AMR, los AGV, el brazo clasificador y la estación de inventario se conectan a la API con una clave propia de esta empresa. Cada movimiento queda firmado con el equipo que lo hizo."
+        descripcion="El AMR, los AGV, el brazo clasificador y la estación de inventario se conectan a la API con una clave propia de esta bodega. Cada movimiento queda firmado con el equipo que lo hizo."
       />
       <div className="pila">
         <Panel titulo="Nueva clave de equipo" icono="claves">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorCliente } from "@/lib/cliente";
-import { Icono } from "./Icono";
+import { Icono } from "@/components/ui/Icono";
 
 /** Registra el traslado de todas las estibas caducadas al puesto de caducados. */
 export function BotonTrasladar({ pendientes, puede }: { pendientes: number; puede: boolean }) {

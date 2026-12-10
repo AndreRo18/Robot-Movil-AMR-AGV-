@@ -108,12 +108,6 @@ export async function listarCategorias(empresa: number) {
   );
 }
 
-export async function crearCategoria(empresa: number, nombre: string) {
-  return unaFila<{ id: number; nombre: string }>(
-    `INSERT INTO categorias (empresa_id, nombre) VALUES ($1, $2) RETURNING id, nombre`, [empresa, nombre],
-  );
-}
-
 export async function listarLotes(empresa: number, sku?: string) {
   return consulta<{ id: number; sku: string; codigo: string; fecha_produccion: string; fecha_vencimiento: string; estado_lote: string; cantidad: number }>(
     `SELECT l.id, p.sku, l.codigo, l.fecha_produccion::text, l.fecha_vencimiento::text,

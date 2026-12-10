@@ -6,7 +6,7 @@ import { api, datosFormulario } from "@/lib/cliente";
 const SECTORES = ["Lácteos", "Helados", "Avícola", "Cárnicos", "Frutas y verduras", "Pesca y mariscos", "Farmacéutico", "Alimentos procesados", "Multisector", "Otro"];
 
 /** Quien entra sin bodega registra la suya y queda como administrador (como en PyxisBot). */
-export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
+export function RegistroBodega({ habilitado }: { habilitado: boolean }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -15,7 +15,7 @@ export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
     setError(null);
     setOcupado(true);
     try {
-      await api("POST", "/api/v1/registro-empresa", datosFormulario(e.currentTarget));
+      await api("POST", "/api/v1/registro-bodega", datosFormulario(e.currentTarget));
       window.location.href = "/tablero";
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la bodega");
@@ -24,12 +24,12 @@ export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
   }
 
   return (
-    <form className="registro-empresa" onSubmit={enviar}>
+    <form className="registro-bodega" onSubmit={enviar}>
       <label className="campo">
         <span>Nombre de la bodega</span>
         <input name="nombre" required minLength={2} maxLength={120} autoComplete="organization" disabled={!habilitado || ocupado} placeholder="Ej.: Surtilácteos S.A.S." />
       </label>
-      <div className="registro-empresa-fila">
+      <div className="registro-bodega-fila">
         <label className="campo">
           <span>NIT <span className="secundario">(opcional)</span></span>
           <input name="nit" maxLength={30} disabled={!habilitado || ocupado} placeholder="900123456-7" />

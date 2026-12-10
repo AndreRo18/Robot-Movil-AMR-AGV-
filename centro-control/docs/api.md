@@ -8,11 +8,11 @@ Base: `https://TU-APP.vercel.app/api/v1`
 |---|---|
 | Personas (navegador) | Cookie de sesión de Auth0 (ingresando por `/auth/login`) |
 | Equipos (AMR, AGV, brazo, estación) | Cabecera `Authorization: Bearer ccb_…` |
-| Otras aplicaciones con ingreso de Auth0 (app móvil, integraciones) | Cabecera `Authorization: Bearer <token de acceso de Auth0>` emitido para la API del Centro de Control (`AUTH0_AUDIENCE`). Opcional: `X-Empresa: <id o slug>` para elegir la empresa |
+| Otras aplicaciones con ingreso de Auth0 (app móvil, integraciones) | Cabecera `Authorization: Bearer <token de acceso de Auth0>` emitido para la API del Centro de Control (`AUTH0_AUDIENCE`). Opcional: `X-Empresa: <id o slug>` para elegir la bodega |
 
 Si se envía la cabecera `Authorization`, la cookie se ignora. Un token de Auth0 solo se acepta si su emisor es el tenant configurado (`AUTH0_DOMAIN`) y su audiencia es la API del Centro de Control: un token emitido para otra API del mismo Auth0 (por ejemplo la de PyxisBot) responde `401`. La persona debe haber ingresado al menos una vez por la web.
 
-**Empresa activa.** Todo dato pertenece a una empresa. Un equipo opera siempre en la empresa de su clave. Una persona opera en la empresa elegida con `POST /sesion/empresa` (se guarda en cookie); si no ha elegido, usa la última empresa usada o la primera a la que pertenece. Si la cuenta aún no pertenece a ninguna empresa, la API responde `403 SIN_EMPRESA`.
+**Bodega activa.** Todo dato pertenece a una bodega (en la API y la base de datos se llama `empresa`). Un equipo opera siempre en la bodega de su clave. Una persona opera en la bodega elegida con `POST /sesion/empresa` (se guarda en cookie); si no ha elegido, usa la última que usó o la primera a la que pertenece. Si la cuenta aún no pertenece a ninguna bodega, la API responde `403 SIN_EMPRESA`; puede registrar la suya con `POST /registro-bodega`.
 
 ## Formato de respuesta
 
@@ -42,8 +42,8 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | GET | `/salud` | público | Estado de la app y la base de datos |
-| GET | `/yo` | cualquiera autenticado | Quién soy, empresa activa, rol y permisos |
-| POST | `/sesion/empresa` | persona | Cambia la empresa activa (`{empresa_id}`) |
+| GET | `/yo` | cualquiera autenticado | Quién soy, bodega activa, rol y permisos |
+| POST | `/sesion/empresa` | persona | Cambia la bodega activa (`{empresa_id}`) |
 
 ### Inventario (lectura)
 
@@ -54,21 +54,21 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | GET | `/existencias` | `sku`, `cliente` (id), `zona`, `ubicacion`, `lote`, `estado` (VIGENTE·FEFO·CADUCADO) | Detalle por estiba con `estado_lote` y `orden_despacho` |
 | GET | `/despacho/sugerencia` | `sku`, `cantidad` | Qué estibas recoger: FEFO (≤ 30 días) primero, luego FIFO; nunca caducados |
 | GET | `/caducados` | — | Caducados `pendientes` (fuera del puesto) y `en_puesto` |
-| GET | `/configuracion` | — | Umbrales de la empresa: alerta (90), FEFO (30), caducado (7) |
+| GET | `/configuracion` | — | Umbrales de la bodega: alerta (90), FEFO (30), caducado (7) |
 | GET | `/alertas` | `severidad` (CRITICA·ADVERTENCIA·INFO), `tipo` | Alertas en vivo |
 | GET | `/zonas` | — | Zonas con ocupación |
 | GET | `/zonas/{codigo}/mapa` | — | Celdas rack × nivel × posición |
 | GET | `/ubicaciones` | `zona`, `tipo`, `libres=true` | Ubicaciones; `libres` = con espacio |
 | GET | `/clientes` | `inactivos=true` | Clientes de la bodega (dueños de la mercancía) con productos, unidades, estibas, FEFO y caducadas |
 | GET | `/clientes/{id}` | — | Un cliente |
-| GET | `/productos` | `inactivos=true` | Catálogo, con `cliente_id` y `cliente` (dueño); con el vencimiento propio (`dias_*`, `null` = de la empresa) y el efectivo (`alerta_efectiva`, `fefo_efectivo`, `caducado_efectivo`) |
+| GET | `/productos` | `inactivos=true` | Catálogo, con `cliente_id` y `cliente` (dueño); con el vencimiento propio (`dias_*`, `null` = de la bodega) y el efectivo (`alerta_efectiva`, `fefo_efectivo`, `caducado_efectivo`) |
 | GET | `/productos/{id}` | — | Un producto |
 | GET | `/categorias` | — | Categorías |
 | GET | `/lotes` | `sku` | Lotes con cantidad en bodega |
 | GET | `/movimientos` | `pagina`, `por_pagina` (≤200), `tipo`, `sku`, `ubicacion`, `dispositivo`, `desde`, `hasta` (AAAA-MM-DD) | Historial paginado |
 | GET | `/movimientos/{id}` | — | Un movimiento |
-| GET | `/asistente` | — | Saludo del asistente con preguntas sugeridas armadas con los datos de la empresa |
-| POST | `/asistente` | — | Asistente de bodega. Cuerpo `{ "pregunta": "¿dónde hay pechuga?", "historial"?: [{ "rol": "persona" \| "asistente", "texto": "…" }] }` (pregunta de 1 a 500 caracteres; hasta 10 mensajes de historial). Responde `{ intencion, texto, tabla?, enlace?, sugerencias, modo }` con datos de la empresa activa; `modo` es `ia` o `reglas` (respaldo cuando la IA no está disponible) |
+| GET | `/asistente` | — | Saludo del asistente con preguntas sugeridas armadas con los datos de la bodega |
+| POST | `/asistente` | — | Asistente de bodega. Cuerpo `{ "pregunta": "¿dónde hay pechuga?", "historial"?: [{ "rol": "persona" \| "asistente", "texto": "…" }] }` (pregunta de 1 a 500 caracteres; hasta 10 mensajes de historial). Responde `{ intencion, texto, tabla?, enlace?, sugerencias, modo }` con datos de la bodega activa; `modo` es `ia` o `reglas` (respaldo cuando la IA no está disponible) |
 
 ### Operación
 
@@ -111,25 +111,25 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | POST | `/productos` | `catalogo:gestionar` | Crear producto |
 | POST | `/clientes` | `catalogo:gestionar` | `{ nombre, nit?, contacto?, telefono?, email? }`. El nombre no se repite dentro de la bodega (`409`) |
 | PATCH | `/clientes/{id}` | `catalogo:gestionar` | Edita datos o `activo` |
-| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, cliente dueño (`cliente_id`, de esta bodega; si no, `422 CLIENTE_INVALIDO`), mínimos/máximos, vida útil, activo y vencimiento propio: `dias_alerta_vencimiento`, `dias_fefo`, `dias_caducado` (`null` = usar los de la empresa). Debe cumplirse caducado < FEFO ≤ alerta; si no, `422 UMBRALES_INVALIDOS` |
+| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, cliente dueño (`cliente_id`, de esta bodega; si no, `422 CLIENTE_INVALIDO`), mínimos/máximos, vida útil, activo y vencimiento propio: `dias_alerta_vencimiento`, `dias_fefo`, `dias_caducado` (`null` = usar los de la bodega). Debe cumplirse caducado < FEFO ≤ alerta; si no, `422 UMBRALES_INVALIDOS` |
 | POST | `/ubicaciones` | `ubicaciones:gestionar` | Crear ubicación |
 | PATCH | `/ubicaciones/{id}` | `ubicaciones:gestionar` | Capacidad o fuera de servicio |
-| GET | `/miembros` | `usuarios:gestionar` | Personas de la empresa |
+| GET | `/miembros` | `usuarios:gestionar` | Personas de la bodega |
 | PATCH | `/miembros/{id}` | `usuarios:gestionar` | Rol o retiro (`activo`) |
 | GET | `/invitaciones` | `usuarios:gestionar` | Invitaciones con su estado |
 | POST | `/invitaciones` | `usuarios:gestionar` | Invita `{email, rol}` y envía el correo; devuelve `enlace` y `correo: {enviado, motivo?}` |
 | POST | `/invitaciones/{id}/reenviar` | `usuarios:gestionar` | Vuelve a enviar el correo de una invitación pendiente |
 | POST | `/correo/prueba` | `usuarios:gestionar` | Envía un correo de prueba a quien lo pide |
 | DELETE | `/invitaciones/{id}` | `usuarios:gestionar` | Revoca una invitación pendiente |
-| POST | `/registro-empresa` | sesión sin empresa y correo verificado | `{ nombre, nit?, sector? }`. Registra la empresa propia con la bodega estándar y deja a la persona como administradora. `409 YA_TIENE_EMPRESA` si ya pertenece a una |
-| PUT | `/configuracion` | `configuracion:gestionar` | Cambia los umbrales de vencimiento de la empresa |
-| GET | `/empresas` | autenticado | Plataforma: todas con métricas; resto: las propias |
-| POST | `/empresas` | plataforma | Crea empresa `{nombre, nit?, sector?, bodega_estandar, email_admin?}` |
+| POST | `/registro-bodega` | sesión sin empresa y correo verificado | `{ nombre, nit?, sector? }`. Registra la bodega propia con las zonas estándar y deja a la persona como administradora. `409 YA_TIENE_EMPRESA` si ya pertenece a una |
+| PUT | `/configuracion` | `configuracion:gestionar` | Cambia los umbrales de vencimiento de la bodega |
+| GET | `/empresas` | autenticado | Bodegas. Plataforma: todas con métricas; resto: las propias |
+| POST | `/empresas` | plataforma | Crea una bodega `{nombre, nit?, sector?, bodega_estandar, email_admin?}` |
 | PATCH | `/empresas/{id}` | plataforma | Edita o suspende (`activa`) |
 | GET | `/api-keys` | `apikeys:gestionar` | Claves de equipos |
 | POST | `/api-keys` | `apikeys:gestionar` | Crea clave (`{nombre, dispositivo}`); la devuelve una vez |
 | DELETE | `/api-keys/{id}` | `apikeys:gestionar` | Revoca |
 
-Las acciones de administración solo las puede hacer una persona (no un equipo) y quedan en la tabla `auditoria`, con su empresa.
+Las acciones de administración solo las puede hacer una persona (no un equipo) y quedan en la tabla `auditoria`, con su bodega.
 
 Un lote **caducado** (≤ 7 días para vencer) solo puede moverse al puesto de caducados o a recepción; cualquier otro destino responde `409 LOTE_CADUCADO`.

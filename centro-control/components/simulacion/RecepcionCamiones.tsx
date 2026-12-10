@@ -7,8 +7,8 @@ import {
   CAPACIDAD_CAMION, EN_PROCESO, NOMBRE_FASE, TONO_FASE, ZONAS_RACK, cronograma, totalMezcla,
   type CamionProgramado, type ZonaRack,
 } from "@/lib/recepcion";
-import { Insignia, Panel } from "./ui";
-import { Icono } from "./Icono";
+import { Insignia, Panel } from "@/components/ui";
+import { Icono } from "@/components/ui/Icono";
 
 // -----------------------------------------------------------------------------
 // Programación de camiones de recepción (muelle 4) y su avance en la simulación.

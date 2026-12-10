@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { umbralesVencimiento } from "@/lib/repos/inventario";
 import { usuarioDePagina } from "@/lib/pagina";
 import { Encabezado, Panel, SinAcceso } from "@/components/ui";
-import { FormAjustes } from "@/components/Administracion";
+import { FormAjustes } from "@/components/admin/Ajustes";
 
 export const metadata: Metadata = { title: "Ajustes de vencimiento" };
 

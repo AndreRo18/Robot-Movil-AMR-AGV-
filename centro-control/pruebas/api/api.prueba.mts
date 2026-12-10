@@ -23,7 +23,7 @@ import * as salud from "@/app/api/v1/salud/route";
 import * as reenviar from "@/app/api/v1/invitaciones/[id]/reenviar/route";
 import * as pruebaCorreo from "@/app/api/v1/correo/prueba/route";
 import * as asistente from "@/app/api/v1/asistente/route";
-import * as registroEmpresa from "@/app/api/v1/registro-empresa/route";
+import * as registroBodega from "@/app/api/v1/registro-bodega/route";
 import * as zonasRuta from "@/app/api/v1/zonas/route";
 import * as clientesRuta from "@/app/api/v1/clientes/route";
 import * as clienteRuta from "@/app/api/v1/clientes/[id]/route";
@@ -327,10 +327,10 @@ espera("operador sí consulta los clientes", r.estado === 200 && r.json.data.len
 
 // --- Registro de empresa propia (como en PyxisBot) ----------------------------------------
 como("auth0|sinver", "sinver@frigoAndino.co", "Sin Verificar", false);
-r = await llamar(registroEmpresa.POST, "POST", "/registro-empresa", { cuerpo: { nombre: "Frigo Falso" } });
+r = await llamar(registroBodega.POST, "POST", "/registro-bodega", { cuerpo: { nombre: "Frigo Falso" } });
 espera("registrar empresa exige correo verificado", r.estado === 403 && r.json.error.codigo === "CORREO_NO_VERIFICADO", r);
 como("auth0|nueva", "gerente@frigoandino.co", "Gerente Andino", true);
-r = await llamar(registroEmpresa.POST, "POST", "/registro-empresa", { cuerpo: { nombre: "Frigorífico Andino", sector: "Cárnicos" } });
+r = await llamar(registroBodega.POST, "POST", "/registro-bodega", { cuerpo: { nombre: "Frigorífico Andino", sector: "Cárnicos" } });
 espera("persona sin empresa registra la suya", r.estado === 201 && r.json.data.empresa.slug === "frigorifico-andino" && g.__cookiesFijadas?.ccb_empresa === String(r.json.data.empresa.id), r);
 const frigoAndino = r.json.data.empresa.id;
 como("auth0|nueva", "gerente@frigoandino.co", "Gerente Andino", true, frigoAndino);
@@ -340,7 +340,7 @@ r = await llamar(zonasRuta.GET, "GET", "/zonas");
 espera("su empresa nace con la bodega estándar (6 zonas)", r.estado === 200 && r.json.data.length === 6, r);
 r = await llamar(stock.GET, "GET", "/stock");
 espera("no ve el inventario de otras empresas", r.estado === 200 && r.json.data.length === 0, r);
-r = await llamar(registroEmpresa.POST, "POST", "/registro-empresa", { cuerpo: { nombre: "Otra más" } });
+r = await llamar(registroBodega.POST, "POST", "/registro-bodega", { cuerpo: { nombre: "Otra más" } });
 espera("no puede registrar una segunda empresa por esta vía", r.estado === 409 && r.json.error.codigo === "YA_TIENE_EMPRESA", r);
 
 // --- Tokens de acceso de Auth0 (API del Centro de Control) ----------------------------------

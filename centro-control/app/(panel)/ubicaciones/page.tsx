@@ -4,7 +4,7 @@ import { existencias, mapaZona, ocupacionZonas, umbralesVencimiento } from "@/li
 import { plano, usuarioDePagina } from "@/lib/pagina";
 import { n1, temperatura } from "@/lib/formato";
 import { Encabezado } from "@/components/ui";
-import { MapaRacks } from "@/components/MapaRacks";
+import { MapaRacks } from "@/components/inventario/MapaRacks";
 
 export const metadata: Metadata = { title: "Mapa de bodega" };
 
@@ -17,7 +17,7 @@ export default async function Ubicaciones({ searchParams }: Props) {
   const zona = zonas.find((z) => z.codigo === sp.zona?.toUpperCase()) ?? zonas.find((z) => z.tipo === "CONGELADO") ?? zonas[0];
 
   if (!zona) {
-    return <Encabezado empresa={usuario.empresa.nombre} titulo="Mapa de bodega" descripcion="Esta empresa aún no tiene zonas. El administrador de la plataforma puede crearle la bodega estándar desde Empresas." />;
+    return <Encabezado empresa={usuario.empresa.nombre} titulo="Mapa de bodega" descripcion="Esta bodega aún no tiene zonas. El administrador de la plataforma puede crearle la bodega estándar desde Plataforma › Bodegas." />;
   }
 
   const [celdas, contenido, umbral] = await Promise.all([

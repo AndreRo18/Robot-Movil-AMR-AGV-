@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { leerJson, ruta } from "@/lib/api";
 import { ErrorApi, noAutenticado } from "@/lib/errores";
 import { COOKIE_EMPRESA, sesionActual } from "@/lib/sesion";
-import { registrarEmpresaPropia } from "@/lib/repos/empresas";
-import { registroEmpresa } from "@/lib/validacion";
+import { registrarBodegaPropia } from "@/lib/repos/empresas";
+import { registroBodega } from "@/lib/validacion";
 
 /**
  * Cada BODEGA se registra sola: quien ingresa y aún no pertenece a ninguna registra la suya
@@ -19,8 +19,8 @@ export const POST = ruta(async (req) => {
     throw new ErrorApi(403, "CORREO_NO_VERIFICADO", "Verifica tu correo (revisa el mensaje que te envió el sistema de ingreso) y vuelve a entrar para registrar tu bodega");
   }
 
-  const datos = registroEmpresa.parse(await leerJson(req));
-  const empresa = await registrarEmpresaPropia(s.usuarioId, datos);
+  const datos = registroBodega.parse(await leerJson(req));
+  const empresa = await registrarBodegaPropia(s.usuarioId, datos);
   const res = NextResponse.json({ data: { empresa: { id: empresa.id, slug: empresa.slug, nombre: datos.nombre } } }, { status: 201 });
   res.cookies.set(COOKIE_EMPRESA, String(empresa.id), {
     httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 180,

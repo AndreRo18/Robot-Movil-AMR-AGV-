@@ -2,9 +2,9 @@ import { redirect } from "next/navigation";
 import { sesionActual } from "@/lib/sesion";
 import { puede } from "@/lib/permisos";
 import { unaFila } from "@/lib/db";
-import { Lateral } from "@/components/Lateral";
-import { Asistente } from "@/components/Asistente";
-import { RegistroEmpresa } from "@/components/RegistroEmpresa";
+import { Lateral } from "@/components/marco/Lateral";
+import { Asistente } from "@/components/asistente/Asistente";
+import { RegistroBodega } from "@/components/registro/RegistroBodega";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
             a entrar: hace falta para registrar una bodega o aceptar una invitación.
           </div>
         )}
-        <RegistroEmpresa habilitado={s.correoVerificado} />
+        <RegistroBodega habilitado={s.correoVerificado} />
         <div className="fila">
           <a className="boton" data-variante="secundario" href="/tablero">Ya me invitaron, volver a intentar</a>
           <a className="boton" data-variante="secundario" href="/auth/logout">Usar otro correo</a>
@@ -63,17 +63,23 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
     [actor.empresa.id],
   );
 
+  // Menú lateral: del día a día a la configuración
   const grupos = [
     {
       titulo: "Operación",
       enlaces: [
         { href: "/tablero", texto: "Tablero", icono: "tablero" },
+        { href: "/movimientos", texto: "Movimientos", icono: "movimientos" },
         { href: "/inventario", texto: "Inventario", icono: "inventario" },
+        { href: "/caducados", texto: "Caducados", icono: "caducados", contador: conteo?.caducados ?? 0 },
+        { href: "/alertas", texto: "Alertas", icono: "alertas", contador: conteo?.criticas ?? 0 },
+      ],
+    },
+    {
+      titulo: "Bodega",
+      enlaces: [
         { href: "/ubicaciones", texto: "Mapa de bodega", icono: "ubicaciones" },
         { href: "/simulacion", texto: "Simulación 3D", icono: "robot" },
-        { href: "/movimientos", texto: "Movimientos", icono: "movimientos" },
-        { href: "/alertas", texto: "Alertas", icono: "alertas", contador: conteo?.criticas ?? 0 },
-        { href: "/caducados", texto: "Caducados", icono: "caducados", contador: conteo?.caducados ?? 0 },
       ],
     },
     {
@@ -88,11 +94,13 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
           titulo: "Administración",
           enlaces: [
             { href: "/admin/equipo", texto: "Equipo e invitaciones", icono: "equipo" },
-            { href: "/admin/equipos", texto: "Robots y claves", icono: "robot" },
+            { href: "/admin/equipos", texto: "Robots y claves", icono: "claves" },
             { href: "/admin/ajustes", texto: "Ajustes de vencimiento", icono: "ajustes" },
-            ...(actor.superadmin ? [{ href: "/admin/empresas", texto: "Bodegas", icono: "empresas" }] : []),
           ],
         }]
+      : []),
+    ...(actor.superadmin
+      ? [{ titulo: "Plataforma", enlaces: [{ href: "/admin/bodegas", texto: "Bodegas", icono: "empresas" }] }]
       : []),
   ];
 

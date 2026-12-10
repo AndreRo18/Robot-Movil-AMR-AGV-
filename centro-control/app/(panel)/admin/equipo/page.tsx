@@ -5,7 +5,8 @@ import { usuarioDePagina } from "@/lib/pagina";
 import { DESCRIPCION_ROL, NOMBRE_ROL, ROLES } from "@/lib/permisos";
 import { fechaHora, hace } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso, Vacio } from "@/components/ui";
-import { AccionesInvitacion, EditorMiembro, FormInvitacion, PruebaCorreo } from "@/components/Administracion";
+import { AccionesInvitacion, EditorMiembro, FormInvitacion } from "@/components/admin/Equipo";
+import { PruebaCorreo } from "@/components/admin/Correo";
 import { correoConfigurado } from "@/lib/correo";
 
 export const metadata: Metadata = { title: "Equipo e invitaciones" };

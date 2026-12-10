@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { usuarioDePagina } from "@/lib/pagina";
 import { Encabezado, SinAcceso } from "@/components/ui";
-import { SimuladorBodega } from "@/components/SimuladorBodega";
+import { SimuladorBodega } from "@/components/simulacion/SimuladorBodega";
 
 export const metadata: Metadata = { title: "Simulación 3D" };
 

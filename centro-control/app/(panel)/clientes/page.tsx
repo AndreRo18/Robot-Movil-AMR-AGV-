@@ -4,7 +4,7 @@ import { listarClientes } from "@/lib/repos/clientes";
 import { usuarioDePagina } from "@/lib/pagina";
 import { n } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, Vacio } from "@/components/ui";
-import { EstadoCliente, FormCliente } from "@/components/Catalogo";
+import { EstadoCliente, FormCliente } from "@/components/catalogo/Clientes";
 
 export const metadata: Metadata = { title: "Clientes" };
 

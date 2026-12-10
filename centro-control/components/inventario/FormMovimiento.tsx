@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorCliente } from "@/lib/cliente";
-import { Icono } from "./Icono";
+import { Icono } from "@/components/ui/Icono";
 
 type Producto = { sku: string; nombre: string };
 type Lote = { codigo: string; fecha_vencimiento: string; estado_lote: string; cantidad: number };
