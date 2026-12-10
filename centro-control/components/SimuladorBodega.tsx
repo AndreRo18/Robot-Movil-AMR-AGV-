@@ -4,7 +4,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api, ErrorCliente } from "@/lib/cliente";
 import type { Existencia, OcupacionZona } from "@/lib/tipos";
 import { fecha } from "@/lib/formato";
-import { NOMBRE_ZONA, agrupar, ocupacionDe, type EstibaInv, type Linea } from "@/lib/simulacion";
+import { NOMBRE_ZONA, agrupar, hoyISO, ocupacionDe, type EstibaInv, type Linea } from "@/lib/simulacion";
 import { Insignia, Panel, Vacio } from "./ui";
 import { Icono } from "./Icono";
 import { FormOrdenes, type DatosNueva, type ProductoCat } from "./FormOrdenes";
@@ -310,6 +310,40 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
     if (delDia.some((c) => c.hora === horaLlegada)) return `Ya hay un camión programado a las ${horaLlegada}: el muelle 4 recibe uno a la vez.`;
     setCamiones((l) => [...l, nuevoCamion(fecha, numero, horaLlegada, placa, proveedor, mezcla)]);
     return null;
+  }
+
+  /**
+   * Botón «Llega un camión ahora»: crea el camión con la hora actual, reparte las estibas entre
+   * las zonas según el espacio libre y arranca la descarga de una vez.
+   */
+  async function llegaCamionAhora(cantidad: number): Promise<string | null> {
+    const libres = ZONAS_RACK.map((z) => {
+      const oz = zonas.find((x) => x.codigo === z);
+      return oz ? Math.max(0, oz.ubicaciones - oz.ocupadas) : 0;
+    });
+    const total = libres.reduce((a, b) => a + b, 0);
+    if (total < cantidad) return `No caben ${cantidad} estibas: solo hay ${total} posiciones libres en los racks.`;
+    // Reparto proporcional al espacio libre de cada zona, sin pasarse de lo que cabe
+    const mezcla = { CG: 0, RF: 0, SC: 0 } as Record<ZonaRack, number>;
+    let asignadas = 0;
+    ZONAS_RACK.forEach((z, i) => {
+      mezcla[z] = Math.min(libres[i], Math.floor((cantidad * libres[i]) / total));
+      asignadas += mezcla[z];
+    });
+    for (let i = 0; asignadas < cantidad; i = (i + 1) % 3) {
+      const z = ZONAS_RACK[i];
+      if (mezcla[z] < libres[i]) { mezcla[z]++; asignadas++; }
+    }
+    const ahora = new Date();
+    const fecha = hoyISO(ahora);
+    const horaLlegada = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+    const delDia = camionesRef.current.filter((c) => c.fecha === fecha);
+    const numero = delDia.reduce((m, c) => Math.max(m, Number(c.id.split("-").pop()) || 0), 0) + 1;
+    const camion = nuevoCamion(fecha, numero, horaLlegada, `TRK-${100 + numero}`, "Planta de beneficio · carga nueva", mezcla);
+    setCamiones((l) => [...l, camion]);
+    const error = await iniciarCamion(camion.id);
+    if (!error) enviar("Camara", "muelle4");
+    return error;
   }
 
   function diaEjemplo(fecha: string) {
@@ -781,7 +815,7 @@ export function SimuladorBodega({ puedeRegistrar }: { puedeRegistrar: boolean })
 
         <RecepcionCamiones
           lista={lista} registrar={registrar} camiones={camiones} zonas={zonas}
-          onProgramar={programarCamion} onIniciar={iniciarCamion} onQuitar={quitarCamion} onDiaEjemplo={diaEjemplo}
+          onProgramar={programarCamion} onIniciar={iniciarCamion} onQuitar={quitarCamion} onDiaEjemplo={diaEjemplo} onLlegaAhora={llegaCamionAhora}
           onVer={() => enviar("Camara", "muelle4")}
         />
 
