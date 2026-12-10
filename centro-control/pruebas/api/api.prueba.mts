@@ -25,6 +25,8 @@ import * as pruebaCorreo from "@/app/api/v1/correo/prueba/route";
 import * as asistente from "@/app/api/v1/asistente/route";
 import * as registroEmpresa from "@/app/api/v1/registro-empresa/route";
 import * as zonasRuta from "@/app/api/v1/zonas/route";
+import * as clientesRuta from "@/app/api/v1/clientes/route";
+import * as clienteRuta from "@/app/api/v1/clientes/[id]/route";
 
 const B = "http://x/api/v1";
 const g = globalThis as any;
@@ -287,6 +289,41 @@ espera("revocar clave", r.estado === 200, r);
 nadie();
 r = await llamar(stock.GET, "GET", "/stock", { clave });
 espera("clave revocada → 401", r.estado === 401, r);
+
+// --- Clientes de la bodega (dueños de la mercancía) ----------------------------------------
+como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);
+r = await llamar(clientesRuta.GET, "GET", "/clientes");
+espera("cada bodega lista sus clientes con lo que tienen guardado", r.estado === 200 && r.json.data.length === 2 && r.json.data.every((c: any) => c.unidades > 0), r.json);
+const roble = r.json.data.find((c: any) => c.nombre.startsWith("Granja El Roble")).id;
+r = await llamar(clientesRuta.POST, "POST", "/clientes", { cuerpo: { nombre: "Distribuidora Andina", nit: "900999000-1", contacto: "Sofía" } });
+espera("registrar cliente", r.estado === 201 && r.json.data.nombre === "Distribuidora Andina" && r.json.data.productos === 0, r);
+const andina = r.json.data.id;
+r = await llamar(clientesRuta.POST, "POST", "/clientes", { cuerpo: { nombre: "distribuidora andina" } });
+espera("nombre de cliente repetido en la misma bodega → 409", r.estado === 409, r);
+r = await llamar(productos.POST, "POST", "/productos", { cuerpo: { sku: "rf-yog", nombre: "Yogur de prueba", clase_temperatura: "REFRIGERADO", cliente_id: andina } });
+espera("producto nuevo con su cliente dueño", r.estado === 201 && r.json.data.cliente === "Distribuidora Andina", r);
+como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, lacteos);
+r = await llamar(clientesRuta.GET, "GET", "/clientes");
+espera("otra bodega no ve esos clientes", r.json.data.every((c: any) => c.nombre !== "Distribuidora Andina" && !c.nombre.startsWith("Granja")), r.json);
+const clienteLacteos = r.json.data[0].id;
+r = await llamar(clientesRuta.POST, "POST", "/clientes", { cuerpo: { nombre: "Distribuidora Andina" } });
+espera("el mismo nombre de cliente puede existir en otra bodega", r.estado === 201, r);
+r = await llamar(clienteRuta.GET, "GET", `/clientes/${andina}`, { params: { id: String(andina) } });
+espera("no se abre un cliente de otra bodega → 404", r.estado === 404, r);
+como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);
+const yogur = (await llamar(productos.GET, "GET", "/productos")).json.data.find((p: any) => p.sku === "RF-YOG").id;
+r = await llamar(producto.PATCH, "PATCH", `/productos/${yogur}`, { cuerpo: { cliente_id: clienteLacteos }, params: { id: String(yogur) } });
+espera("asignar un cliente de otra bodega → 422 CLIENTE_INVALIDO", r.estado === 422 && r.json.error.codigo === "CLIENTE_INVALIDO", r);
+r = await llamar(stock.GET, "GET", `/stock?cliente=${roble}`);
+espera("stock filtrado por cliente", r.estado === 200 && r.json.data.length > 0 && r.json.data.every((f: any) => f.cliente_id === roble), r.json);
+r = await llamar(clienteRuta.PATCH, "PATCH", `/clientes/${andina}`, { cuerpo: { activo: false }, params: { id: String(andina) } });
+espera("desactivar cliente", r.estado === 200 && r.json.data.activo === false, r);
+r = await llamar(miembro.PATCH, "PATCH", `/miembros/${anaId}`, { cuerpo: { rol: "operador" }, params: { id: String(anaId) } });
+como("auth0|ana", "ana@bodega.co", "Ana Operaria", true);
+r = await llamar(clientesRuta.POST, "POST", "/clientes", { cuerpo: { nombre: "Cliente pirata" } });
+espera("operador no registra clientes → 403", r.estado === 403, r);
+r = await llamar(clientesRuta.GET, "GET", "/clientes");
+espera("operador sí consulta los clientes", r.estado === 200 && r.json.data.length >= 2, r);
 
 // --- Registro de empresa propia (como en PyxisBot) ----------------------------------------
 como("auth0|sinver", "sinver@frigoAndino.co", "Sin Verificar", false);

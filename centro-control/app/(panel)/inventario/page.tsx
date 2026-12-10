@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { existencias, stockPorProducto, umbralesVencimiento } from "@/lib/repos/inventario";
+import { listarClientes, type Cliente } from "@/lib/repos/clientes";
 import { plano, usuarioDePagina } from "@/lib/pagina";
 import { filtrosStock } from "@/lib/validacion";
 import { ETIQUETA, fecha, fechaHora, kg, n } from "@/lib/formato";
@@ -15,7 +16,7 @@ export default async function Inventario({ searchParams }: Props) {
   const sp = plano(await searchParams);
   const u = await usuarioDePagina();
   const detalle = sp.vista === "detalle";
-  const umbral = await umbralesVencimiento(u.empresa.id);
+  const [umbral, clientes] = await Promise.all([umbralesVencimiento(u.empresa.id), listarClientes(u.empresa.id)]);
 
   return (
     <>
@@ -34,12 +35,28 @@ export default async function Inventario({ searchParams }: Props) {
         <Link className="pestana" href="/inventario?vista=detalle&estado=CADUCADO" aria-current={sp.estado === "CADUCADO" ? "page" : undefined}
           style={{ ["--color-zona" as string]: "var(--caducados)" }}>Solo caducados</Link>
       </nav>
-      {detalle ? <VistaDetalle empresa={u.empresa.id} sp={sp} /> : <VistaProducto empresa={u.empresa.id} sp={sp} />}
+      {detalle
+        ? <VistaDetalle empresa={u.empresa.id} sp={sp} clientes={clientes} />
+        : <VistaProducto empresa={u.empresa.id} sp={sp} clientes={clientes} />}
     </>
   );
 }
 
-async function VistaProducto({ empresa, sp }: { empresa: number; sp: Record<string, string> }) {
+/** Selector de cliente (dueño de la mercancía) para los filtros. */
+function FiltroCliente({ clientes, valor }: { clientes: Cliente[]; valor?: string }) {
+  if (!clientes.length) return null;
+  return (
+    <label className="campo">
+      <span>Cliente</span>
+      <select name="cliente" defaultValue={valor ?? ""}>
+        <option value="">Todos</option>
+        {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
+    </label>
+  );
+}
+
+async function VistaProducto({ empresa, sp, clientes }: { empresa: number; sp: Record<string, string>; clientes: Cliente[] }) {
   const f = filtrosStock.safeParse(sp);
   const filas = await stockPorProducto(empresa, f.success ? f.data : {});
 
@@ -50,6 +67,7 @@ async function VistaProducto({ empresa, sp }: { empresa: number; sp: Record<stri
           <span>Buscar</span>
           <input name="q" defaultValue={sp.q} placeholder="SKU o nombre" />
         </label>
+        <FiltroCliente clientes={clientes} valor={sp.cliente} />
         <label className="campo">
           <span>Temperatura</span>
           <select name="clase" defaultValue={sp.clase ?? ""}>
@@ -93,6 +111,7 @@ async function VistaProducto({ empresa, sp }: { empresa: number; sp: Record<stri
                     <Link href={`/inventario?vista=detalle&sku=${s.sku}`} className="codigo">{s.sku}</Link>
                     <br />
                     {s.producto}
+                    {s.cliente && <><br /><Link className="chico secundario" href={`/inventario?cliente=${s.cliente_id}`}>{s.cliente}</Link></>}
                   </td>
                   <td><Clase clase={s.clase_temperatura} /></td>
                   <td className="num"><strong>{n(s.cantidad)}</strong> <span className="secundario">{ETIQUETA.unidad[s.unidad]}</span><br /><span className="secundario">{kg(s.peso_kg)}</span></td>
@@ -112,14 +131,18 @@ async function VistaProducto({ empresa, sp }: { empresa: number; sp: Record<stri
   );
 }
 
-async function VistaDetalle({ empresa, sp }: { empresa: number; sp: Record<string, string> }) {
-  const filas = await existencias(empresa, { sku: sp.sku, zona: sp.zona, ubicacion: sp.ubicacion, lote: sp.lote, estado: sp.estado });
+async function VistaDetalle({ empresa, sp, clientes }: { empresa: number; sp: Record<string, string>; clientes: Cliente[] }) {
+  const filas = await existencias(empresa, {
+    sku: sp.sku, zona: sp.zona, ubicacion: sp.ubicacion, lote: sp.lote, estado: sp.estado,
+    cliente: Number(sp.cliente) || undefined,
+  });
 
   return (
     <Panel sinCuerpo>
       <form className="filtros" method="get">
         <input type="hidden" name="vista" value="detalle" />
         <label className="campo"><span>SKU</span><input name="sku" defaultValue={sp.sku} placeholder="CG-ALA" /></label>
+        <FiltroCliente clientes={clientes} valor={sp.cliente} />
         <label className="campo"><span>Zona</span><input name="zona" defaultValue={sp.zona} placeholder="CG, RF, SC, CAD…" /></label>
         <label className="campo"><span>Ubicación</span><input name="ubicacion" defaultValue={sp.ubicacion} placeholder="CG-R01-N1-P01" /></label>
         <label className="campo">
@@ -158,7 +181,7 @@ async function VistaDetalle({ empresa, sp }: { empresa: number; sp: Record<strin
               {filas.map((e) => (
                 <tr key={e.id} data-resalte={e.estado_lote === "CADUCADO" ? "caducado" : e.estado_lote === "FEFO" ? "fefo" : undefined}>
                   <td className="num"><strong>{e.orden_despacho ?? "—"}</strong></td>
-                  <td><span className="codigo">{e.sku}</span><br />{e.producto}</td>
+                  <td><span className="codigo">{e.sku}</span><br />{e.producto}{e.cliente && <><br /><span className="chico secundario">{e.cliente}</span></>}</td>
                   <td className="codigo">{e.lote}</td>
                   <td>{fecha(e.fecha_vencimiento)}<br /><span className="secundario">{e.dias_para_vencer < 0 ? `hace ${-e.dias_para_vencer} días` : `${e.dias_para_vencer} días`}</span></td>
                   <td><EstadoLote estado={e.estado_lote} />{e.en_caducados && <><br /><span className="secundario chico">En puesto de caducados</span></>}</td>

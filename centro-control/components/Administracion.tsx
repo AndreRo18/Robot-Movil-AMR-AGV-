@@ -76,7 +76,7 @@ export function EditorMiembro({ id, rol, activo, esYo }: { id: number; rol: stri
       </select>
       {!esYo && (
         <button className="boton" data-variante={activo ? "peligro" : "secundario"} disabled={ocupado} onClick={() => guardar({ activo: !activo })}>
-          {activo ? "Retirar de la empresa" : "Reincorporar"}
+          {activo ? "Retirar de la bodega" : "Reincorporar"}
         </button>
       )}
       {esYo && <span className="chico secundario">Tu cuenta</span>}
@@ -350,11 +350,11 @@ export function FormEmpresa({ invita }: { invita: string }) {
           }
         }}
       >
-        <label className="campo" style={{ gridColumn: "span 2" }}><span>Nombre de la empresa</span><input name="nombre" required placeholder="Frigorífico del Norte S.A.S." /></label>
+        <label className="campo" style={{ gridColumn: "span 2" }}><span>Nombre de la bodega</span><input name="nombre" required placeholder="Frigorífico del Norte S.A.S." /></label>
         <label className="campo"><span>NIT</span><input name="nit" placeholder="900.000.000-0" /></label>
         <label className="campo"><span>Sector</span><input name="sector" placeholder="Avícola, lácteos, cárnicos…" /></label>
         <label className="campo" style={{ gridColumn: "span 2" }}>
-          <span>Correo del administrador de la empresa</span>
+          <span>Correo del gerente o administrador de la bodega</span>
           <input name="email_admin" type="email" placeholder="gerente@empresa.com" />
           <span className="campo-ayuda">Recibe una invitación con rol de administrador</span>
         </label>
@@ -363,14 +363,14 @@ export function FormEmpresa({ invita }: { invita: string }) {
           <span className="campo-ayuda">Recepción, congelados, refrigerados, secos, caducados y 4 muelles</span>
         </label>
         <div className="formulario-acciones">
-          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="empresas" /> {ocupado ? "Creando…" : "Crear empresa"}</button>
+          <button className="boton" type="submit" disabled={ocupado}><Icono nombre="empresas" /> {ocupado ? "Creando…" : "Crear bodega"}</button>
           {error && <span className="campo-error">{error}</span>}
         </div>
       </form>
       {creada && (
         <div className="aviso" data-tono="correcto" role="status">
           <div style={{ marginBottom: creada.enlace ? 8 : 0 }}>
-            Empresa <strong>{creada.nombre}</strong> creada.
+            Bodega <strong>{creada.nombre}</strong> creada.
             {creada.correo?.enviado && <> Invitación enviada por correo a <strong>{creada.email}</strong>.</>}
             {creada.correo && !creada.correo.enviado && <> La invitación no se pudo enviar por correo ({creada.correo.motivo}); comparte el enlace.</>}
           </div>

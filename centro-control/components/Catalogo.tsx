@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, datosFormulario, ErrorCliente } from "@/lib/cliente";
 
 type Categoria = { id: number; nombre: string };
+type ClienteOpcion = { id: number; nombre: string };
 
 function useEnvio() {
   const router = useRouter();
@@ -34,7 +35,7 @@ function useEnvio() {
 
 export type Umbrales = { alerta: number; fefo: number; caducado: number };
 
-export function FormProducto({ categorias, empresa }: { categorias: Categoria[]; empresa: Umbrales }) {
+export function FormProducto({ categorias, empresa, clientes }: { categorias: Categoria[]; empresa: Umbrales; clientes: ClienteOpcion[] }) {
   const { ocupado, aviso, ejecutar } = useEnvio();
   const err = (c: string) => aviso?.campos?.[c] && <span className="campo-error">{aviso.campos[c]}</span>;
 
@@ -54,6 +55,14 @@ export function FormProducto({ categorias, empresa }: { categorias: Categoria[];
     >
       <label className="campo"><span>SKU</span><input name="sku" required placeholder="CG-PEC" />{err("sku")}</label>
       <label className="campo ancho" style={{ gridColumn: "span 2" }}><span>Nombre</span><input name="nombre" required />{err("nombre")}</label>
+      <label className="campo">
+        <span>Cliente (dueño)</span>
+        <select name="cliente_id" defaultValue="">
+          <option value="">De la bodega</option>
+          {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+        </select>
+        {err("cliente_id")}
+      </label>
       <label className="campo">
         <span>Temperatura</span>
         <select name="clase_temperatura" defaultValue="CONGELADO">
@@ -83,7 +92,7 @@ export function FormProducto({ categorias, empresa }: { categorias: Categoria[];
       <label className="campo"><span>Stock mínimo</span><input name="stock_minimo" type="number" min={0} />{err("stock_minimo")}</label>
       <label className="campo"><span>Stock máximo</span><input name="stock_maximo" type="number" min={0} />{err("stock_maximo")}</label>
       <fieldset className="grupo-vencimiento ancho">
-        <legend>Vencimiento de este producto <span className="secundario">· opcional: vacío usa los días de la empresa</span></legend>
+        <legend>Vencimiento de este producto <span className="secundario">· opcional: vacío usa los días de la bodega</span></legend>
         <label className="campo"><span>Alerta (días antes)</span><input name="dias_alerta_vencimiento" type="number" min={1} max={730} placeholder={String(empresa.alerta)} />{err("dias_alerta_vencimiento")}</label>
         <label className="campo"><span>FEFO (días antes)</span><input name="dias_fefo" type="number" min={1} max={365} placeholder={String(empresa.fefo)} />{err("dias_fefo")}</label>
         <label className="campo"><span>Caducado (días antes)</span><input name="dias_caducado" type="number" min={0} max={180} placeholder={String(empresa.caducado)} />{err("dias_caducado")}</label>
@@ -177,7 +186,7 @@ export function EditorVencimiento({ producto, empresa, editable }: { producto: C
         <b data-tramo="fefo">{producto.fefo_efectivo}</b>
         <b data-tramo="caducado">{producto.caducado_efectivo}</b>
       </span>
-      <span className="insignia" data-tono={propio ? "primario" : undefined}>{propio ? "Propio" : "Empresa"}</span>
+      <span className="insignia" data-tono={propio ? "primario" : undefined}>{propio ? "Propio" : "Bodega"}</span>
     </div>
   );
   if (!editable) return resumen;
@@ -228,15 +237,92 @@ export function EditorVencimiento({ producto, empresa, editable }: { producto: C
           <button className="boton" data-variante="secundario" disabled={ocupado}
             onClick={() => {
               setV({ ...v, alerta: "", fefo: "", caducado: "" });
-              guardar({ dias_alerta_vencimiento: null, dias_fefo: null, dias_caducado: null }, "Ahora usa los días de la empresa");
+              guardar({ dias_alerta_vencimiento: null, dias_fefo: null, dias_caducado: null }, "Ahora usa los días de la bodega");
             }}>
-            Usar los de la empresa
+            Usar los de la bodega
           </button>
         )}
         <button className="boton" data-variante="secundario" disabled={ocupado} onClick={() => setAbierto(false)}>Cancelar</button>
       </div>
-      <p className="chico secundario ancho">Días antes de la fecha de vencimiento. Vacío usa los de la empresa ({empresa.alerta} · {empresa.fefo} · {empresa.caducado}). Debe cumplirse caducado &lt; FEFO ≤ alerta.</p>
+      <p className="chico secundario ancho">Días antes de la fecha de vencimiento. Vacío usa los de la bodega ({empresa.alerta} · {empresa.fefo} · {empresa.caducado}). Debe cumplirse caducado &lt; FEFO ≤ alerta.</p>
       {aviso?.tono === "critico" && <span className="campo-error ancho">{aviso.texto}</span>}
     </div>
+  );
+}
+
+/** Cambia el cliente dueño de un producto (solo clientes de esta bodega). */
+export function EditorCliente({ producto, clientes }: { producto: { id: number; sku: string; cliente_id: number | null }; clientes: ClienteOpcion[] }) {
+  const { ocupado, aviso, ejecutar } = useEnvio();
+  return (
+    <>
+      <select
+        aria-label={`Cliente dueño de ${producto.sku}`}
+        defaultValue={producto.cliente_id ?? ""}
+        disabled={ocupado}
+        onChange={(e) => {
+          const valor = e.target.value ? Number(e.target.value) : null;
+          void ejecutar(async () => {
+            await api("PATCH", `/api/v1/productos/${producto.id}`, { cliente_id: valor });
+            return "Guardado";
+          });
+        }}
+      >
+        <option value="">De la bodega</option>
+        {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
+      {aviso && <span className={aviso.tono === "critico" ? "campo-error" : "chico secundario"}> {aviso.texto}</span>}
+    </>
+  );
+}
+
+/** Formulario para registrar un cliente de la bodega. */
+export function FormCliente() {
+  const { ocupado, aviso, ejecutar } = useEnvio();
+  const err = (c: string) => aviso?.campos?.[c] && <span className="campo-error">{aviso.campos[c]}</span>;
+  return (
+    <form
+      className="formulario"
+      noValidate
+      onSubmit={async (ev) => {
+        ev.preventDefault();
+        const form = ev.currentTarget;
+        const ok = await ejecutar(async () => {
+          const c = await api<{ nombre: string }>("POST", "/api/v1/clientes", datosFormulario(form));
+          return `Cliente ${c.nombre} registrado. Ya puedes asignarle productos.`;
+        });
+        if (ok) form.reset();
+      }}
+    >
+      <label className="campo" style={{ gridColumn: "span 2" }}><span>Nombre del cliente</span><input name="nombre" required placeholder="Empresa dueña de la mercancía" />{err("nombre")}</label>
+      <label className="campo"><span>NIT</span><input name="nit" placeholder="Opcional" />{err("nit")}</label>
+      <label className="campo"><span>Contacto</span><input name="contacto" placeholder="Nombre de la persona" />{err("contacto")}</label>
+      <label className="campo"><span>Teléfono</span><input name="telefono" inputMode="tel" />{err("telefono")}</label>
+      <label className="campo"><span>Correo</span><input name="email" type="email" />{err("email")}</label>
+      <div className="formulario-acciones">
+        <button className="boton" type="submit" disabled={ocupado}>{ocupado ? "Guardando…" : "Registrar cliente"}</button>
+        {aviso && <span className={aviso.tono === "critico" ? "campo-error" : "chico secundario"}>{aviso.texto}</span>}
+      </div>
+    </form>
+  );
+}
+
+/** Activa o desactiva un cliente (sus productos e historial se conservan). */
+export function EstadoCliente({ cliente }: { cliente: { id: number; nombre: string; activo: boolean } }) {
+  const { ocupado, aviso, ejecutar } = useEnvio();
+  return (
+    <>
+      <button
+        className="boton"
+        data-variante="secundario"
+        disabled={ocupado}
+        onClick={() => ejecutar(async () => {
+          await api("PATCH", `/api/v1/clientes/${cliente.id}`, { activo: !cliente.activo });
+          return cliente.activo ? "Desactivado" : "Reactivado";
+        })}
+      >
+        {cliente.activo ? "Desactivar" : "Reactivar"}
+      </button>
+      {aviso?.tono === "critico" && <span className="campo-error"> {aviso.texto}</span>}
+    </>
   );
 }

@@ -26,7 +26,7 @@ export default async function Equipo() {
       <Encabezado
         empresa={yo.empresa.nombre}
         titulo="Equipo e invitaciones"
-        descripcion="Invita a cada persona con su correo y el rol que necesita. Al ingresar con ese correo verificado queda agregada a esta empresa sin más pasos."
+        descripcion="Invita a cada persona con su correo y el rol que necesita. Al ingresar con ese correo verificado queda agregada a esta bodega sin más pasos."
       />
       <div className="pila">
         <Panel titulo="Invitar a alguien" icono="correo" extra={<PruebaCorreo activo={correoActivo} remitente={process.env.SMTP_USUARIO ?? null} />}>

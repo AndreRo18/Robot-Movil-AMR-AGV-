@@ -35,16 +35,16 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
 
   if (s.estado === "SIN_EMPRESA") {
     return (
-      <PantallaCentro titulo="Registra tu empresa">
+      <PantallaCentro titulo="Registra tu bodega">
         <p className="secundario">
           Hola, <strong>{s.nombre}</strong>. Ingresaste como <strong>{s.email}</strong> y tu cuenta aún no pertenece a ninguna
-          empresa. Si eres el primero de tu empresa, regístrala aquí. Si te invitaron, verifica tu correo y vuelve a intentarlo:
-          entrarás directo a la empresa que te invitó.
+          bodega. Si eres el gerente o el primero de tu bodega, regístrala aquí. Si te invitaron, verifica tu correo y vuelve a
+          intentarlo: entrarás directo a la bodega que te invitó.
         </p>
         {!s.correoVerificado && (
           <div className="aviso" data-tono="advertencia">
             Tu correo todavía no está verificado. Abre el mensaje de verificación que te envió el sistema de ingreso y vuelve
-            a entrar: hace falta para registrar una empresa o aceptar una invitación.
+            a entrar: hace falta para registrar una bodega o aceptar una invitación.
           </div>
         )}
         <RegistroEmpresa habilitado={s.correoVerificado} />
@@ -76,7 +76,13 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
         { href: "/caducados", texto: "Caducados", icono: "caducados", contador: conteo?.caducados ?? 0 },
       ],
     },
-    { titulo: "Catálogo", enlaces: [{ href: "/productos", texto: "Productos", icono: "productos" }] },
+    {
+      titulo: "Catálogo",
+      enlaces: [
+        { href: "/clientes", texto: "Clientes", icono: "empresas" },
+        { href: "/productos", texto: "Productos", icono: "productos" },
+      ],
+    },
     ...(puede(actor.rol, "usuarios:gestionar")
       ? [{
           titulo: "Administración",
@@ -84,7 +90,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
             { href: "/admin/equipo", texto: "Equipo e invitaciones", icono: "equipo" },
             { href: "/admin/equipos", texto: "Robots y claves", icono: "robot" },
             { href: "/admin/ajustes", texto: "Ajustes de vencimiento", icono: "ajustes" },
-            ...(actor.superadmin ? [{ href: "/admin/empresas", texto: "Empresas", icono: "empresas" }] : []),
+            ...(actor.superadmin ? [{ href: "/admin/empresas", texto: "Bodegas", icono: "empresas" }] : []),
           ],
         }]
       : []),

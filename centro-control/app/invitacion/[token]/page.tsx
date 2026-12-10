@@ -27,7 +27,7 @@ export default async function Invitacion({ params }: Props) {
             <p className="secundario">
               {inv.estado === "ACEPTADA"
                 ? "Ingresa con tu correo para entrar al centro de control."
-                : "Pide al administrador de tu empresa que te envíe una invitación nueva."}
+                : "Pide al administrador de tu bodega que te envíe una invitación nueva."}
             </p>
             {inv.estado === "ACEPTADA" && <a className="boton" href="/auth/login?returnTo=/tablero">Ingresar</a>}
           </>

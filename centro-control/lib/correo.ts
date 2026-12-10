@@ -73,7 +73,7 @@ export async function enviarInvitacion(d: {
   const texto = [
     "Hola,",
     "",
-    `${d.invita} te invitó a ${d.empresa} en el Centro de Control de bodega, con el rol de ${rol}.`,
+    `${d.invita} te invitó a la bodega ${d.empresa} en el Centro de Control, con el rol de ${rol}.`,
     "",
     `1. Abre este enlace: ${d.enlace}`,
     `2. Ingresa o crea tu cuenta usando exactamente este correo: ${d.email}`,

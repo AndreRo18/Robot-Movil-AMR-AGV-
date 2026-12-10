@@ -23,7 +23,7 @@ export default async function Equipos() {
         <Panel titulo="Nueva clave de equipo" icono="claves">
           <FormEquipo />
         </Panel>
-        <Panel titulo="Claves de esta empresa" icono="robot" sinCuerpo>
+        <Panel titulo="Claves de esta bodega" icono="robot" sinCuerpo>
           {claves.length === 0 ? (
             <Vacio titulo="Aún no hay equipos conectados">Crea una clave por cada robot o estación.</Vacio>
           ) : (

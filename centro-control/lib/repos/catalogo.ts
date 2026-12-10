@@ -1,6 +1,6 @@
 import "server-only";
 import { consulta, unaFila } from "../db";
-import { noEncontrado } from "../errores";
+import { ErrorApi, noEncontrado } from "../errores";
 import { auditar } from "./auditoria";
 
 export type Producto = {
@@ -16,6 +16,9 @@ export type Producto = {
   stock_minimo: number;
   stock_maximo: number | null;
   activo: boolean;
+  /** Cliente dueño del producto (de esta bodega); null = de la bodega. */
+  cliente_id: number | null;
+  cliente: string | null;
   /** Umbrales propios del producto; null = usa el de la empresa. */
   dias_alerta_vencimiento: number | null;
   dias_fefo: number | null;
@@ -29,11 +32,13 @@ export type Producto = {
 const SELECT_PRODUCTO = `
   SELECT p.id, p.sku, p.nombre, p.categoria_id, c.nombre AS categoria, p.clase_temperatura, p.unidad,
          p.peso_unidad_kg::float8, p.vida_util_dias, p.stock_minimo, p.stock_maximo, p.activo,
+         p.cliente_id, cl.nombre AS cliente,
          p.dias_alerta_vencimiento, p.dias_fefo, p.dias_caducado,
          umbral_producto(p.id, 'dias_alerta_vencimiento', 90) AS alerta_efectiva,
          umbral_producto(p.id, 'dias_fefo', 30)               AS fefo_efectivo,
          umbral_producto(p.id, 'dias_caducado', 7)            AS caducado_efectivo
-  FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id`;
+  FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id
+  LEFT JOIN clientes cl ON cl.id = p.cliente_id`;
 
 export async function listarProductos(empresa: number, incluirInactivos = false) {
   return consulta<Producto>(
@@ -51,24 +56,25 @@ export async function crearProducto(
   d: {
     sku: string; nombre: string; categoria_id?: number; clase_temperatura: string; unidad: string;
     peso_unidad_kg: number; vida_util_dias?: number; stock_minimo: number; stock_maximo?: number;
-    dias_alerta_vencimiento?: number; dias_fefo?: number; dias_caducado?: number;
+    dias_alerta_vencimiento?: number; dias_fefo?: number; dias_caducado?: number; cliente_id?: number;
   },
   usuarioId: number,
 ) {
+  if (d.cliente_id) await exigirClienteDeBodega(empresa, d.cliente_id);
   const fila = await unaFila<{ id: number }>(
     `INSERT INTO productos (empresa_id, sku, nombre, categoria_id, clase_temperatura, unidad, peso_unidad_kg, vida_util_dias, stock_minimo, stock_maximo,
-                            dias_alerta_vencimiento, dias_fefo, dias_caducado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+                            dias_alerta_vencimiento, dias_fefo, dias_caducado, cliente_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
     [empresa, d.sku, d.nombre, d.categoria_id ?? null, d.clase_temperatura, d.unidad, d.peso_unidad_kg,
      d.vida_util_dias ?? null, d.stock_minimo, d.stock_maximo ?? null,
-     d.dias_alerta_vencimiento ?? null, d.dias_fefo ?? null, d.dias_caducado ?? null],
+     d.dias_alerta_vencimiento ?? null, d.dias_fefo ?? null, d.dias_caducado ?? null, d.cliente_id ?? null],
   );
   await auditar(empresa, usuarioId, "producto.creado", "productos", fila!.id, d);
   return obtenerProducto(empresa, fila!.id);
 }
 
 const EDITABLES = ["nombre", "categoria_id", "peso_unidad_kg", "vida_util_dias", "stock_minimo", "stock_maximo", "activo",
-  "dias_alerta_vencimiento", "dias_fefo", "dias_caducado"] as const;
+  "dias_alerta_vencimiento", "dias_fefo", "dias_caducado", "cliente_id"] as const;
 
 export async function editarProducto(
   empresa: number,
@@ -76,6 +82,7 @@ export async function editarProducto(
   cambios: Partial<Record<(typeof EDITABLES)[number], unknown>>,
   usuarioId: number,
 ) {
+  if (typeof cambios.cliente_id === "number") await exigirClienteDeBodega(empresa, cambios.cliente_id);
   const sets: string[] = [];
   const valores: unknown[] = [];
   for (const campo of EDITABLES) {
@@ -132,4 +139,10 @@ export async function crearLote(empresa: number, d: { sku: string; codigo: strin
   );
   if (!fila) throw noEncontrado(`El producto ${d.sku}`);
   return fila;
+}
+
+/** El cliente debe ser de esta misma bodega (la base también lo exige con una llave compuesta). */
+async function exigirClienteDeBodega(empresa: number, clienteId: number) {
+  const c = await unaFila<{ id: number }>(`SELECT id FROM clientes WHERE empresa_id = $1 AND id = $2 AND activo`, [empresa, clienteId]);
+  if (!c) throw new ErrorApi(422, "CLIENTE_INVALIDO", "Ese cliente no existe en esta bodega", [{ campo: "cliente_id", mensaje: "Elige un cliente de esta bodega" }]);
 }

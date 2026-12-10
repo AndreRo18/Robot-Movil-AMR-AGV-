@@ -42,9 +42,10 @@ export async function resumen(empresa: number): Promise<Resumen> {
   return r;
 }
 
-export async function stockPorProducto(empresa: number, f: { q?: string; clase?: string; estado?: string } = {}) {
+export async function stockPorProducto(empresa: number, f: { q?: string; clase?: string; estado?: string; cliente?: number } = {}) {
   const w = new Filtros()
     .agregar("empresa_id = ?", empresa)
+    .agregar("cliente_id = ?", f.cliente)
     .agregar("(sku ILIKE ? OR producto ILIKE ?)", f.q ? `%${f.q}%` : undefined)
     .agregar("clase_temperatura = ?", f.clase)
     .agregar("estado = ?", f.estado);
@@ -57,10 +58,11 @@ export async function stockPorProducto(empresa: number, f: { q?: string; clase?:
 
 export async function existencias(
   empresa: number,
-  f: { sku?: string; zona?: string; ubicacion?: string; lote?: string; estado?: string } = {},
+  f: { sku?: string; zona?: string; ubicacion?: string; lote?: string; estado?: string; cliente?: number } = {},
 ) {
   const w = new Filtros()
     .agregar("empresa_id = ?", empresa)
+    .agregar("cliente_id = ?", f.cliente)
     .agregar("sku = ?", f.sku?.toUpperCase())
     .agregar("zona_codigo = ?", f.zona?.toUpperCase())
     .agregar("ubicacion = ?", f.ubicacion?.toUpperCase())

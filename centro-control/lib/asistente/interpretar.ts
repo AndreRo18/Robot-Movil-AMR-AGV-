@@ -8,7 +8,7 @@
 // Es código puro: recibe el catálogo de la empresa y no toca la base de datos,
 // así se puede probar solo.
 
-export type ProductoCatalogo = { sku: string; nombre: string; clase_temperatura: string };
+export type ProductoCatalogo = { sku: string; nombre: string; clase_temperatura: string; cliente?: string | null };
 export type ZonaCatalogo = { codigo: string; nombre: string; tipo: string };
 
 export type Catalogo = {

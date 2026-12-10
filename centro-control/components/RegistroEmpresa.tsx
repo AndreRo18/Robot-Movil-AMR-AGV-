@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { api, datosFormulario } from "@/lib/cliente";
 
-const SECTORES = ["Avícola", "Lácteos", "Cárnicos", "Frutas y verduras", "Pesca y mariscos", "Farmacéutico", "Alimentos procesados", "Otro"];
+const SECTORES = ["Lácteos", "Helados", "Avícola", "Cárnicos", "Frutas y verduras", "Pesca y mariscos", "Farmacéutico", "Alimentos procesados", "Multisector", "Otro"];
 
-/** Quien entra sin empresa registra la suya y queda como administrador (como en PyxisBot). */
+/** Quien entra sin bodega registra la suya y queda como administrador (como en PyxisBot). */
 export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +18,7 @@ export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
       await api("POST", "/api/v1/registro-empresa", datosFormulario(e.currentTarget));
       window.location.href = "/tablero";
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo registrar la empresa");
+      setError(err instanceof Error ? err.message : "No se pudo registrar la bodega");
       setOcupado(false);
     }
   }
@@ -26,8 +26,8 @@ export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
   return (
     <form className="registro-empresa" onSubmit={enviar}>
       <label className="campo">
-        <span>Nombre de la empresa</span>
-        <input name="nombre" required minLength={2} maxLength={120} autoComplete="organization" disabled={!habilitado || ocupado} placeholder="Ej.: Avícola del Valle S.A.S." />
+        <span>Nombre de la bodega</span>
+        <input name="nombre" required minLength={2} maxLength={120} autoComplete="organization" disabled={!habilitado || ocupado} placeholder="Ej.: Surtilácteos S.A.S." />
       </label>
       <div className="registro-empresa-fila">
         <label className="campo">
@@ -44,11 +44,12 @@ export function RegistroEmpresa({ habilitado }: { habilitado: boolean }) {
       </div>
       <p className="chico secundario">
         Se crea tu bodega con las zonas estándar (recepción, congelados, refrigerados, secos, caducados y despacho) y
-        quedas como administrador: luego invitas a tu equipo y registras tus robots.
+        quedas como administrador. Es un espacio cerrado: ninguna otra bodega ve tus datos. Luego registras a tus
+        clientes (las empresas dueñas de la mercancía), invitas a tu equipo y conectas tus robots.
       </p>
       {error && <p className="campo-error" role="alert">{error}</p>}
       <button className="boton" type="submit" disabled={!habilitado || ocupado}>
-        {ocupado ? "Creando tu bodega…" : "Registrar mi empresa"}
+        {ocupado ? "Creando tu bodega…" : "Registrar mi bodega"}
       </button>
     </form>
   );

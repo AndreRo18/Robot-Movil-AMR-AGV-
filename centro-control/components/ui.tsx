@@ -100,7 +100,7 @@ export function SinAcceso() {
   return (
     <Panel>
       <Vacio titulo="Tu rol no tiene acceso a esta sección">
-        Pide a un administrador de tu empresa que revise tu rol en Equipo e invitaciones.
+        Pide a un administrador de tu bodega que revise tu rol en Equipo e invitaciones.
       </Vacio>
     </Panel>
   );

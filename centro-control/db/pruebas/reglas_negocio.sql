@@ -160,4 +160,24 @@ SELECT pg_temp.espera_error($q$
   UPDATE productos SET dias_caducado = 40 WHERE sku = 'CG-ALA' AND empresa_id = pg_temp.emp('avicola-demo')
 $q$, 'UMBRALES_INVALIDOS');
 
+-- Clientes: cada bodega tiene los suyos y un producto no puede ser de un cliente de otra bodega
+DO $$
+DECLARE
+  v_avi int := pg_temp.emp('avicola-demo');
+  v_lac int := pg_temp.emp('lacteos-andinos');
+  v_cliente_lac int := (SELECT id FROM clientes WHERE empresa_id = v_lac ORDER BY id LIMIT 1);
+BEGIN
+  BEGIN
+    UPDATE productos SET cliente_id = v_cliente_lac WHERE empresa_id = v_avi AND sku = 'CG-ALA';
+    RAISE EXCEPTION 'FALLO: se asignó un cliente de otra bodega';
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'ok  un producto no puede ser de un cliente de otra bodega';
+  END;
+  ASSERT (SELECT count(*) FROM v_stock_producto WHERE empresa_id = v_avi AND cliente IS NOT NULL) > 0, 'v_stock_producto debe traer el cliente';
+  ASSERT NOT EXISTS (SELECT 1 FROM v_existencias ve JOIN clientes c ON c.id = ve.cliente_id WHERE c.empresa_id <> ve.empresa_id),
+    'ninguna existencia puede mostrar un cliente de otra bodega';
+  RAISE NOTICE 'ok  clientes por bodega';
+END;
+$$;
+
 ROLLBACK;

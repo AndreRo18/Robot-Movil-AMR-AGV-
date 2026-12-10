@@ -59,12 +59,12 @@ export function Lateral({
       </button>
 
       <details className="selector-empresa" aria-disabled={empresas.length < 2}>
-        <summary onClick={(e) => empresas.length < 2 && e.preventDefault()} aria-label="Cambiar de empresa">
+        <summary onClick={(e) => empresas.length < 2 && e.preventDefault()} aria-label="Cambiar de bodega">
           <span className="empresa-inicial" style={{ ["--color-empresa" as string]: activa.color }}>{inicial(activa.nombre)}</span>
           <span>
             <span className="empresa-nombre">{cambiando ? "Cambiando…" : activa.nombre}</span>
             <br />
-            <span className="empresa-rol">{NOMBRE_ROL[usuario.rol] ?? usuario.rol}{empresas.length > 1 ? ` · ${empresas.length} empresas` : ""}</span>
+            <span className="empresa-rol">{NOMBRE_ROL[usuario.rol] ?? usuario.rol}{empresas.length > 1 ? ` · ${empresas.length} bodegas` : ""}</span>
           </span>
         </summary>
         {empresas.length > 1 && (

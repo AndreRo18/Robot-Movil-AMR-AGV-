@@ -79,6 +79,7 @@ export const productoNuevo = z
     vida_util_dias: z.coerce.number().int().positive().optional(),
     stock_minimo: z.coerce.number().int().min(0).default(0),
     stock_maximo: z.coerce.number().int().min(0).optional(),
+    cliente_id: z.coerce.number().int().positive().optional(),
     ...umbralesProducto,
   })
   .refine((p) => p.stock_maximo === undefined || p.stock_maximo >= p.stock_minimo, {
@@ -95,6 +96,7 @@ export const productoEdicion = z
     stock_minimo: z.coerce.number().int().min(0),
     stock_maximo: z.coerce.number().int().min(0).nullable(),
     activo: z.boolean(),
+    cliente_id: z.coerce.number().int().positive().nullable(),
     dias_alerta_vencimiento: umbralesProducto.dias_alerta_vencimiento.nullable(),
     dias_fefo: umbralesProducto.dias_fefo.nullable(),
     dias_caducado: umbralesProducto.dias_caducado.nullable(),
@@ -104,12 +106,14 @@ export const productoEdicion = z
 
 export const filtrosStock = z.object({
   q: z.string().trim().optional(),
+  cliente: z.coerce.number().int().positive().optional(),
   clase: z.enum(CLASES).optional(),
   estado: z.enum(ESTADOS_STOCK).optional(),
 });
 
 export const filtrosExistencias = z.object({
   sku: z.string().trim().optional(),
+  cliente: z.coerce.number().int().positive().optional(),
   zona: z.string().trim().optional(),
   ubicacion: z.string().trim().optional(),
   lote: z.string().trim().optional(),
@@ -202,3 +206,24 @@ export const sugerenciaDespacho = z.object({
   sku: texto(40),
   cantidad: z.coerce.number().int().positive(),
 });
+
+// --- Clientes de la bodega (dueños de la mercancía) ----------------------------
+export const clienteNuevo = z.object({
+  nombre: z.string().trim().min(2, "Escribe el nombre del cliente").max(120),
+  nit: textoOpcional(30),
+  contacto: textoOpcional(120),
+  telefono: textoOpcional(40),
+  email: z.string().trim().email("Correo no válido").max(160).optional().or(z.literal("").transform(() => undefined)),
+});
+
+export const clienteEdicion = z
+  .object({
+    nombre: z.string().trim().min(2).max(120),
+    nit: z.string().trim().max(30).nullable(),
+    contacto: z.string().trim().max(120).nullable(),
+    telefono: z.string().trim().max(40).nullable(),
+    email: z.string().trim().email("Correo no válido").max(160).nullable(),
+    activo: z.boolean(),
+  })
+  .partial()
+  .refine((o) => Object.keys(o).length > 0, "No hay cambios");

@@ -240,7 +240,7 @@ async function sinActor(req: Request): Promise<ErrorApi> {
   if (!req.headers.get("authorization")) {
     const s = await sesionActual();
     if (s.estado === "SIN_EMPRESA") {
-      return new ErrorApi(403, "SIN_EMPRESA", "Tu cuenta aún no pertenece a ninguna empresa: registra la tuya o pide una invitación");
+      return new ErrorApi(403, "SIN_EMPRESA", "Tu cuenta aún no pertenece a ninguna bodega: registra la tuya o pide una invitación");
     }
     if (s.estado === "DESACTIVADO") return new ErrorApi(403, "CUENTA_DESACTIVADA", "Tu cuenta está desactivada");
   }

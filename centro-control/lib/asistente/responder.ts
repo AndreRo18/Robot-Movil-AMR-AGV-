@@ -19,8 +19,10 @@ export type Contexto = Catalogo & { empresa: Empresa; nombres: Map<string, strin
 
 export async function catalogo(empresa: number): Promise<Catalogo> {
   const [productos, zonas, ubicaciones] = await Promise.all([
-    consulta<{ sku: string; nombre: string; clase_temperatura: string }>(
-      `SELECT sku, nombre, clase_temperatura FROM productos WHERE empresa_id = $1 AND activo ORDER BY sku`, [empresa]),
+    consulta<{ sku: string; nombre: string; clase_temperatura: string; cliente: string | null }>(
+      `SELECT p.sku, p.nombre, p.clase_temperatura, c.nombre AS cliente
+       FROM productos p LEFT JOIN clientes c ON c.id = p.cliente_id
+       WHERE p.empresa_id = $1 AND p.activo ORDER BY p.sku`, [empresa]),
     consulta<{ codigo: string; nombre: string; tipo: string }>(
       `SELECT codigo, nombre, tipo::text AS tipo FROM zonas WHERE empresa_id = $1 ORDER BY orden, codigo`, [empresa]),
     consulta<{ codigo: string }>(`SELECT codigo FROM ubicaciones WHERE empresa_id = $1`, [empresa]),

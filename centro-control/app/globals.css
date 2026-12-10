@@ -865,7 +865,7 @@ input[aria-invalid="true"] { border-color: var(--critico); }
 .sim-boton-camion:hover:not(:disabled) { background: #5c2785; border-color: #5c2785; }
 .sim-llega select { padding: 2px 4px; }
 
-/* Registro de la empresa propia (pantalla «sin empresa») */
+/* Registro de la bodega propia (pantalla «sin bodega») */
 .registro-empresa { display: grid; gap: var(--e3); margin: var(--e4) 0; text-align: left; }
 .registro-empresa-fila { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
 .registro-empresa .boton { justify-self: start; }

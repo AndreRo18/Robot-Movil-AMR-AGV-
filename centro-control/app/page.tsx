@@ -18,7 +18,7 @@ export default async function Inicio() {
       <section className="ingreso-arte">
         <div>
           <h1>Centro de control de la bodega de frío</h1>
-          <p>Para cada empresa cliente: stock por lote y ubicación, despacho FEFO, puesto de caducados, alertas y el historial de cada estiba que mueven el AMR, los AGV y el brazo clasificador.</p>
+          <p>Para cada bodega y los clientes cuya mercancía guarda: stock por lote y ubicación, despacho FEFO, puesto de caducados, alertas y el historial de cada estiba que mueven el AMR, los AGV y el brazo clasificador.</p>
         </div>
         <ol className="ingreso-flujo" aria-label="Recorrido de la mercancía">
           {FLUJO.map((f) => (
@@ -30,10 +30,10 @@ export default async function Inicio() {
         </ol>
       </section>
       <section className="ingreso-acceso">
-        <h2>Ingresa a tu empresa</h2>
-        <p className="secundario">Cada empresa tiene su propia bodega, su equipo y sus robots. Si tu empresa ya usa el Centro de Control, ingresa con el correo al que te invitaron. Si eres el primero, crea tu cuenta y registra tu empresa.</p>
+        <h2>Ingresa a tu bodega</h2>
+        <p className="secundario">Cada bodega es un espacio cerrado: su inventario, sus clientes, su equipo y sus robots no los ve ninguna otra. Si tu bodega ya usa el Centro de Control, ingresa con el correo al que te invitaron. Si eres el gerente o el primero de tu bodega, crea tu cuenta y regístrala.</p>
         <a className="boton" data-tamano="grande" href="/auth/login?returnTo=/tablero">Ingresar</a>
-        <a className="boton" data-variante="secundario" data-tamano="grande" href="/auth/login?returnTo=/tablero&screen_hint=signup">Crear cuenta y registrar mi empresa</a>
+        <a className="boton" data-variante="secundario" data-tamano="grande" href="/auth/login?returnTo=/tablero&screen_hint=signup">Crear cuenta y registrar mi bodega</a>
       </section>
     </main>
   );

@@ -2,6 +2,7 @@ import "server-only";
 import { generateText, isStepCount, tool } from "ai";
 import { z } from "zod";
 import { contexto, ejecutar, responder, type Contexto, type Empresa } from "./responder";
+import { listarClientes } from "@/lib/repos/clientes";
 import type { Intencion, Interpretacion } from "./interpretar";
 import type { Celda, Respuesta } from "./tipos";
 
@@ -74,10 +75,10 @@ function instrucciones(ctx: Contexto) {
   const hoy = new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "full" }).format(new Date());
   const productos = ctx.productos
     .slice(0, 150)
-    .map((p) => `${p.sku} · ${p.nombre} (${p.clase_temperatura.toLowerCase()})`)
+    .map((p) => `${p.sku} · ${p.nombre} (${p.clase_temperatura.toLowerCase()})${p.cliente ? ` · cliente: ${p.cliente}` : ""}`)
     .join("\n");
   const zonas = ctx.zonas.map((z) => `${z.codigo} · ${z.nombre} (${z.tipo.toLowerCase()})`).join("\n");
-  return `Eres el asistente de la bodega de cadena de frío de ${ctx.empresa.nombre}. Hoy es ${hoy} (hora de Bogotá).
+  return `Eres el asistente de la bodega de cadena de frío ${ctx.empresa.nombre}. La bodega guarda mercancía de varios clientes (empresas dueñas de los productos); cada producto del catálogo indica su cliente. Hoy es ${hoy} (hora de Bogotá).
 Ayudas al personal y a los supervisores con ubicaciones de productos, vencimientos (alerta, FEFO, caducados), espacio libre en racks, stock, reposición, despacho, alertas y movimientos de los robots (AMR, AGV, brazo, estación).
 
 Reglas:
@@ -91,7 +92,9 @@ Reglas:
 
 FEFO = despachar primero lo que vence primero. Un lote caducado ya no se despacha y va al puesto de caducados. Cada producto puede tener sus propios días de alerta, FEFO y caducado.
 
-Catálogo de productos (SKU · nombre):
+Si preguntan por un cliente, usa los SKU de ese cliente según el catálogo, o la herramienta «clientes» para el resumen por cliente.
+
+Catálogo de productos (SKU · nombre · cliente dueño):
 ${productos || "(sin productos)"}
 
 Zonas (código · nombre):
@@ -208,6 +211,28 @@ function herramientas(ctx: Contexto, consultas: Respuesta[]) {
       description: "Qué productos hay en una o más zonas y su ocupación.",
       inputSchema: z.object({ zonas }),
       execute: ({ zonas: zs }) => consultar("CONTENIDO_ZONA", { zonas: zs })(),
+    }),
+    clientes: tool({
+      description: "Clientes de la bodega (dueños de la mercancía) con productos, unidades, estibas, estibas en FEFO y caducadas de cada uno.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const filas = await listarClientes(ctx.empresa.id);
+        const r: Respuesta = {
+          intencion: "CLIENTES",
+          texto: filas.length ? `La bodega tiene ${filas.length} clientes.` : "La bodega aún no tiene clientes registrados.",
+          tabla: filas.length
+            ? {
+                columnas: ["Cliente", "Productos", "Unidades", "Estibas", "FEFO", "Caducadas"],
+                filas: filas.map((c) => [{ texto: c.nombre, href: `/inventario?cliente=${c.id}` }, c.productos, c.unidades, c.estibas, c.estibas_fefo, c.estibas_caducadas]),
+                numericas: [1, 2, 3, 4, 5],
+              }
+            : undefined,
+          enlace: { texto: "Ver clientes", href: "/clientes" },
+          sugerencias: ["¿Qué productos están próximos a vencer?", "¿Cómo está la bodega?"],
+        };
+        consultas.push(r);
+        return paraModelo(r);
+      },
     }),
     resumen_bodega: tool({
       description: "Resumen general: unidades, ocupación de racks, FEFO, caducados pendientes, alertas y movimientos de hoy.",

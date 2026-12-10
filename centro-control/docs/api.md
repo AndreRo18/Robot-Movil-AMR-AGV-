@@ -50,8 +50,8 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | Método | Ruta | Parámetros | Descripción |
 |---|---|---|---|
 | GET | `/resumen` | — | Indicadores del tablero + ocupación por zona |
-| GET | `/stock` | `q`, `clase` (CONGELADO·REFRIGERADO·SECO), `estado` (OK·BAJO·AGOTADO·SOBRESTOCK) | Stock consolidado por producto |
-| GET | `/existencias` | `sku`, `zona`, `ubicacion`, `lote`, `estado` (VIGENTE·FEFO·CADUCADO) | Detalle por estiba con `estado_lote` y `orden_despacho` |
+| GET | `/stock` | `q`, `cliente` (id), `clase` (CONGELADO·REFRIGERADO·SECO), `estado` (OK·BAJO·AGOTADO·SOBRESTOCK) | Stock consolidado por producto |
+| GET | `/existencias` | `sku`, `cliente` (id), `zona`, `ubicacion`, `lote`, `estado` (VIGENTE·FEFO·CADUCADO) | Detalle por estiba con `estado_lote` y `orden_despacho` |
 | GET | `/despacho/sugerencia` | `sku`, `cantidad` | Qué estibas recoger: FEFO (≤ 30 días) primero, luego FIFO; nunca caducados |
 | GET | `/caducados` | — | Caducados `pendientes` (fuera del puesto) y `en_puesto` |
 | GET | `/configuracion` | — | Umbrales de la empresa: alerta (90), FEFO (30), caducado (7) |
@@ -59,7 +59,9 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | GET | `/zonas` | — | Zonas con ocupación |
 | GET | `/zonas/{codigo}/mapa` | — | Celdas rack × nivel × posición |
 | GET | `/ubicaciones` | `zona`, `tipo`, `libres=true` | Ubicaciones; `libres` = con espacio |
-| GET | `/productos` | `inactivos=true` | Catálogo, con el vencimiento propio (`dias_*`, `null` = de la empresa) y el efectivo (`alerta_efectiva`, `fefo_efectivo`, `caducado_efectivo`) |
+| GET | `/clientes` | `inactivos=true` | Clientes de la bodega (dueños de la mercancía) con productos, unidades, estibas, FEFO y caducadas |
+| GET | `/clientes/{id}` | — | Un cliente |
+| GET | `/productos` | `inactivos=true` | Catálogo, con `cliente_id` y `cliente` (dueño); con el vencimiento propio (`dias_*`, `null` = de la empresa) y el efectivo (`alerta_efectiva`, `fefo_efectivo`, `caducado_efectivo`) |
 | GET | `/productos/{id}` | — | Un producto |
 | GET | `/categorias` | — | Categorías |
 | GET | `/lotes` | `sku` | Lotes con cantidad en bodega |
@@ -107,7 +109,9 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | POST | `/productos` | `catalogo:gestionar` | Crear producto |
-| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, mínimos/máximos, vida útil, activo y vencimiento propio: `dias_alerta_vencimiento`, `dias_fefo`, `dias_caducado` (`null` = usar los de la empresa). Debe cumplirse caducado < FEFO ≤ alerta; si no, `422 UMBRALES_INVALIDOS` |
+| POST | `/clientes` | `catalogo:gestionar` | `{ nombre, nit?, contacto?, telefono?, email? }`. El nombre no se repite dentro de la bodega (`409`) |
+| PATCH | `/clientes/{id}` | `catalogo:gestionar` | Edita datos o `activo` |
+| PATCH | `/productos/{id}` | `catalogo:gestionar` | Nombre, cliente dueño (`cliente_id`, de esta bodega; si no, `422 CLIENTE_INVALIDO`), mínimos/máximos, vida útil, activo y vencimiento propio: `dias_alerta_vencimiento`, `dias_fefo`, `dias_caducado` (`null` = usar los de la empresa). Debe cumplirse caducado < FEFO ≤ alerta; si no, `422 UMBRALES_INVALIDOS` |
 | POST | `/ubicaciones` | `ubicaciones:gestionar` | Crear ubicación |
 | PATCH | `/ubicaciones/{id}` | `ubicaciones:gestionar` | Capacidad o fuera de servicio |
 | GET | `/miembros` | `usuarios:gestionar` | Personas de la empresa |

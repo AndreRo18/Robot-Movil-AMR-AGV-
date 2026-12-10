@@ -24,6 +24,9 @@ export type StockProducto = {
   ubicaciones: number;
   proximo_vencimiento: string | null;
   estado: EstadoStock;
+  /** Cliente dueño del producto (null = de la bodega) */
+  cliente_id: number | null;
+  cliente: string | null;
 };
 
 export type Existencia = {
@@ -54,6 +57,8 @@ export type Existencia = {
   fecha_ingreso: string;
   /** null para lotes caducados: no se despachan */
   orden_despacho: number | null;
+  cliente_id: number | null;
+  cliente: string | null;
 };
 
 export type OcupacionZona = {

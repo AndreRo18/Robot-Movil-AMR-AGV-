@@ -16,7 +16,7 @@ export default async function Ajustes() {
       <Encabezado
         empresa={yo.empresa.nombre}
         titulo="Ajustes de vencimiento"
-        descripcion="Cuántos días antes del vencimiento cambia el estado de un lote. Son los días de la empresa: los usa todo producto que no tenga los suyos (Productos › Configurar)."
+        descripcion="Cuántos días antes del vencimiento cambia el estado de un lote. Son los días de la bodega: los usa todo producto que no tenga los suyos (Productos › Configurar)."
       />
       <div className="pila">
         <Panel titulo="Umbrales" icono="reloj">

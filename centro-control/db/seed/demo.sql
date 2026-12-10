@@ -140,4 +140,33 @@ UPDATE lotes SET fecha_vencimiento = current_date + 75
 WHERE producto_id = (SELECT p.id FROM productos p JOIN empresas e ON e.id = p.empresa_id WHERE e.slug = 'avicola-demo' AND p.sku = 'CG-ALA')
   AND fecha_produccion = current_date - 9;
 
+-- Clientes (dueños de la mercancía) de las bodegas de demostración
+INSERT INTO clientes (empresa_id, nombre, nit, contacto)
+SELECT e.id, c.nombre, c.nit, c.contacto
+FROM empresas e
+JOIN (VALUES
+  ('avicola-demo',    'Granja El Roble S.A.S.',     '900111222-1', 'Laura Gómez'),
+  ('avicola-demo',    'Procesados La Sabana Ltda.', '900333444-2', 'Andrés Pardo'),
+  ('lacteos-andinos', 'Lechería La Pradera',        '900555666-3', 'Marta Ruiz'),
+  ('lacteos-andinos', 'Helados Nevado Azul',        '900777888-4', 'Julián Mora')
+) AS c(slug, nombre, nit, contacto) ON c.slug = e.slug
+ON CONFLICT DO NOTHING;
+
+UPDATE productos p SET cliente_id = cl.id
+FROM empresas e, clientes cl, (VALUES
+  ('avicola-demo', 'CG-ALA', 'Granja El Roble S.A.S.'),
+  ('avicola-demo', 'CG-MUS', 'Granja El Roble S.A.S.'),
+  ('avicola-demo', 'CG-POL-ENT', 'Granja El Roble S.A.S.'),
+  ('avicola-demo', 'RF-POL-ENT', 'Granja El Roble S.A.S.'),
+  ('avicola-demo', 'RF-PEC', 'Granja El Roble S.A.S.'),
+  ('avicola-demo', 'CG-NUG', 'Procesados La Sabana Ltda.'),
+  ('avicola-demo', 'RF-MOL', 'Procesados La Sabana Ltda.'),
+  ('avicola-demo', 'RF-SAL', 'Procesados La Sabana Ltda.'),
+  ('lacteos-andinos', 'RF-LEC-1L', 'Lechería La Pradera'),
+  ('lacteos-andinos', 'RF-QSO-CAM', 'Lechería La Pradera'),
+  ('lacteos-andinos', 'CG-HEL-VAI', 'Helados Nevado Azul')
+) AS a(slug, sku, cliente)
+WHERE e.slug = a.slug AND p.empresa_id = e.id AND p.sku = a.sku
+  AND cl.empresa_id = e.id AND cl.nombre = a.cliente AND p.cliente_id IS NULL;
+
 COMMIT;

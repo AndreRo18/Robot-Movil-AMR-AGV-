@@ -5,7 +5,7 @@ import { fechaHora, n } from "@/lib/formato";
 import { Encabezado, Insignia, Panel, SinAcceso } from "@/components/ui";
 import { EstadoEmpresa, FormEmpresa } from "@/components/Administracion";
 
-export const metadata: Metadata = { title: "Empresas" };
+export const metadata: Metadata = { title: "Bodegas" };
 
 export default async function Empresas() {
   const yo = await usuarioDePagina();
@@ -15,14 +15,14 @@ export default async function Empresas() {
   return (
     <>
       <Encabezado
-        titulo="Empresas"
-        descripcion="Cada empresa cliente tiene su propia bodega, catálogo, inventario, equipo y robots. Nadie ve los datos de otra empresa."
+        titulo="Bodegas"
+        descripcion="Cada bodega es un espacio cerrado con su propio dueño: catálogo, clientes, inventario, equipo y robots. Ninguna bodega ve los datos de otra. Las bodegas también se registran solas al ingresar."
       />
       <div className="pila">
         <Panel titulo="Nueva empresa" icono="mas">
           <FormEmpresa invita={yo.nombre} />
         </Panel>
-        <Panel titulo="Empresas en la plataforma" icono="empresas" extra={<span className="chico secundario">{empresas.length}</span>} sinCuerpo>
+        <Panel titulo="Bodegas en la plataforma" icono="empresas" extra={<span className="chico secundario">{empresas.length}</span>} sinCuerpo>
           <div className="tabla-marco">
             <table className="tabla">
               <thead>
