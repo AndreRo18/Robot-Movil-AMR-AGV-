@@ -208,6 +208,29 @@ espera("no puede quitarse su propio rol de admin", r.estado === 409, r);
 
 // --- Asistente de bodega -----------------------------------------------------------------------
 como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, avicola);
+const gIA = globalThis as unknown as { __ia?: Record<string, unknown>; __iaLlamadas?: Array<{ messages: Array<{ role: string; content: string }>; instructions: string }> };
+
+// Con IA: el modelo (simulado) elige una herramienta; la tabla sale de la consulta real
+gIA.__ia = { herramienta: "ubicacion_producto", entrada: { skus: ["cg-ala"] }, texto: "Las alas están en **CG-R01-N1-P03**." };
+r = await llamar(asistente.POST, "POST", "/asistente", {
+  cuerpo: { pregunta: "oye, ¿por dónde andan las alitas?", historial: [{ rol: "persona", texto: "hola" }, { rol: "asistente", texto: "Hola, ¿en qué te ayudo?" }] },
+});
+espera("asistente IA: usa la herramienta y muestra la tabla real", r.estado === 200 && r.json.data.modo === "ia" && r.json.data.intencion === "UBICACION" && r.json.data.texto.includes("CG-R01-N1-P03") && r.json.data.tabla.filas.length > 0, r.json);
+const ultimaLlamada = gIA.__iaLlamadas!.at(-1)!;
+espera("asistente IA: envía el historial y la pregunta", ultimaLlamada.messages.length === 3 && ultimaLlamada.messages[2].content.includes("alitas"), ultimaLlamada.messages);
+espera("asistente IA: el catálogo del prompt es solo de la empresa activa", ultimaLlamada.instructions.includes("CG-ALA") && !/helado/i.test(ultimaLlamada.instructions), ultimaLlamada.instructions.slice(0, 200));
+gIA.__ia = { herramienta: "por_vencer", entrada: { zonas: ["rf"], dias: 30 }, texto: "En refrigerados vencen 2 lotes este mes." };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "¿qué se me va a dañar este mes en la nevera?" } });
+espera("asistente IA: vencimientos con zona y plazo", r.json.data.intencion === "POR_VENCER" && r.json.data.tabla?.filas.every((f: unknown[]) => Number(f[3]) <= 30), r.json);
+gIA.__ia = { herramienta: "stock", entrada: { skus: ["XX-NO-EXISTE"] }, texto: "No encontré ese producto." };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "¿cuánto hay de helado?" } });
+espera("asistente IA: SKU ajenos o inventados no consultan nada", r.json.data.modo === "ia" && !r.json.data.tabla, r.json);
+gIA.__ia = { herramienta: "contenido_ubicacion", entrada: { codigo: "ZZ-99" }, texto: "Esa ubicación no existe." };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "¿qué hay en ZZ-99?" } });
+espera("asistente IA: ubicación inexistente", r.json.data.modo === "ia" && r.json.data.texto === "Esa ubicación no existe.", r.json);
+
+// Sin IA disponible: responde el asistente por reglas
+gIA.__ia = { falla: true };
 const preguntar = async (pregunta: string) => {
   const res = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta } });
   if (process.env.VER_ASISTENTE) console.log(`\n» ${pregunta}\n  [${res.json.data?.intencion}] ${res.json.data?.texto?.replace(/\n/g, "\n  ")}\n  tabla: ${res.json.data?.tabla?.filas?.length ?? 0} filas · ${res.json.data?.tabla?.filas?.[0]?.map((c: any) => (typeof c === "object" ? c.texto : c)).join(" | ") ?? ""}`);
@@ -216,7 +239,7 @@ const preguntar = async (pregunta: string) => {
 r = await llamar(asistente.GET, "GET", "/asistente");
 espera("asistente: saludo con preguntas sugeridas", r.estado === 200 && r.json.data.intencion === "BIENVENIDA" && r.json.data.sugerencias.length >= 4 && /Avícola/.test(r.json.data.texto), r.json);
 r = await preguntar("¿Dónde están las alas de pollo?");
-espera("asistente: ubicación de un producto", r.estado === 200 && r.json.data.intencion === "UBICACION" && r.json.data.tabla.filas.length > 0 && /CG-ALA/.test(r.json.data.texto), r.json);
+espera("asistente: ubicación de un producto (respaldo por reglas)", r.estado === 200 && r.json.data.modo === "reglas" && r.json.data.intencion === "UBICACION" && r.json.data.tabla.filas.length > 0 && /CG-ALA/.test(r.json.data.texto), r.json);
 r = await preguntar("¿Qué productos están próximos a vencer?");
 espera("asistente: próximos a vencer", r.json.data.intencion === "POR_VENCER" && r.json.data.tabla?.filas.length > 0, r.json);
 r = await preguntar("qué vence en los próximos 30 días en refrigerados");

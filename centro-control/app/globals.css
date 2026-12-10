@@ -859,3 +859,4 @@ input[aria-invalid="true"] { border-color: var(--critico); }
 .sim-avance { display: grid; grid-template-columns: 92px 1fr 44px; gap: 6px; align-items: center; }
 .sim-lecturas { display: grid; gap: 2px; color: var(--acero); }
 .sim-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e3); }
+.burbuja-modo { margin-top: var(--e2) !important; font-size: var(--t-xs); color: var(--acero); }

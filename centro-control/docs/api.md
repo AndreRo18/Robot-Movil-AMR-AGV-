@@ -65,7 +65,7 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | GET | `/movimientos` | `pagina`, `por_pagina` (≤200), `tipo`, `sku`, `ubicacion`, `dispositivo`, `desde`, `hasta` (AAAA-MM-DD) | Historial paginado |
 | GET | `/movimientos/{id}` | — | Un movimiento |
 | GET | `/asistente` | — | Saludo del asistente con preguntas sugeridas armadas con los datos de la empresa |
-| POST | `/asistente` | — | Asistente de bodega. Cuerpo `{ "pregunta": "¿dónde hay pechuga?" }` (1 a 300 caracteres). Responde `{ intencion, texto, tabla?, enlace?, sugerencias }` con datos de la empresa activa. Funciona por reglas, sin IA |
+| POST | `/asistente` | — | Asistente de bodega. Cuerpo `{ "pregunta": "¿dónde hay pechuga?", "historial"?: [{ "rol": "persona" \| "asistente", "texto": "…" }] }` (pregunta de 1 a 500 caracteres; hasta 10 mensajes de historial). Responde `{ intencion, texto, tabla?, enlace?, sugerencias, modo }` con datos de la empresa activa; `modo` es `ia` o `reglas` (respaldo cuando la IA no está disponible) |
 
 ### Operación
 

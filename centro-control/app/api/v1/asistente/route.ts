@@ -1,21 +1,31 @@
 import { z } from "zod";
 import { leerJson, ok, ruta } from "@/lib/api";
 import { exigirPermiso } from "@/lib/sesion";
-import { bienvenida, responder } from "@/lib/asistente/responder";
+import { bienvenida } from "@/lib/asistente/responder";
+import { responderConIA } from "@/lib/asistente/ia";
 
 const pregunta = z.object({
-  pregunta: z.string().trim().min(1, "Escribe una pregunta").max(300, "Máximo 300 caracteres"),
+  pregunta: z.string().trim().min(1, "Escribe una pregunta").max(500, "Máximo 500 caracteres"),
+  /** Últimos mensajes de la conversación, para entender preguntas de seguimiento («¿y cuántas hay?»). */
+  historial: z
+    .array(z.object({ rol: z.enum(["persona", "asistente"]), texto: z.string().max(2000) }))
+    .max(10)
+    .optional(),
 });
 
+// La IA puede usar varias herramientas antes de responder
+export const maxDuration = 60;
+
 /**
- * Asistente de bodega: responde preguntas en español con los datos de la empresa activa
- * (ubicaciones, vencimientos, espacio, stock, despacho, alertas y movimientos).
- * Funciona por reglas, sin IA: no envía datos a servicios externos.
+ * Asistente de bodega con IA: entiende preguntas libres en español y responde con
+ * los datos de la empresa activa, consultados con herramientas de solo lectura.
+ * Si la IA no está disponible, responde el asistente por reglas (campo `modo`).
  */
 export const POST = ruta(async (req) => {
   const actor = await exigirPermiso(req, "inventario:leer");
-  const { pregunta: texto } = pregunta.parse(await leerJson(req));
-  return ok(await responder(texto, { id: actor.empresa.id, nombre: actor.empresa.nombre }));
+  const { pregunta: texto, historial } = pregunta.parse(await leerJson(req));
+  const usuario = actor.tipo === "USUARIO" ? `usuario-${actor.id}` : `equipo-${actor.apiKeyId}`;
+  return ok(await responderConIA(texto, historial ?? [], { id: actor.empresa.id, nombre: actor.empresa.nombre }, usuario));
 });
 
 /** Saludo inicial con preguntas sugeridas armadas con los datos de la empresa. */

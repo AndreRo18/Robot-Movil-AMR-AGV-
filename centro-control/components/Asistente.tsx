@@ -85,11 +85,21 @@ export function Asistente({ empresaId }: { empresaId: number }) {
   async function preguntar(pregunta: string) {
     const limpia = pregunta.trim();
     if (!limpia || ocupado) return;
+    // Conversación reciente para que la IA entienda preguntas de seguimiento
+    const historial = mensajes
+      .flatMap((m): Array<{ rol: "persona" | "asistente"; texto: string }> =>
+        m.de === "persona"
+          ? [{ rol: "persona", texto: m.texto }]
+          : m.de === "asistente" && m.respuesta.intencion !== "BIENVENIDA"
+            ? [{ rol: "asistente", texto: m.respuesta.texto }]
+            : [],
+      )
+      .slice(-8);
     setTexto("");
     setOcupado(true);
     setMensajes((m) => [...m, { id: Date.now(), de: "persona", texto: limpia }]);
     try {
-      const respuesta = await api<Respuesta>("POST", "/api/v1/asistente", { pregunta: limpia });
+      const respuesta = await api<Respuesta>("POST", "/api/v1/asistente", { pregunta: limpia, historial });
       setMensajes((m) => [...m, { id: Date.now() + 1, de: "asistente", respuesta }]);
     } catch (e) {
       setMensajes((m) => [...m, { id: Date.now() + 1, de: "error", texto: e instanceof Error ? e.message : "No pude responder" }]);
@@ -125,7 +135,7 @@ export function Asistente({ empresaId }: { empresaId: number }) {
             <span className="asistente-avatar" aria-hidden><Icono nombre="robot" tamano={18} /></span>
             <div>
               <h2>Asistente de bodega</h2>
-              <p>Pregunta por productos, vencimientos o espacio</p>
+              <p>Con IA · datos de la bodega en tiempo real</p>
             </div>
             <div className="asistente-cabeza-acciones">
               {mensajes.length > 1 && (
@@ -157,6 +167,9 @@ export function Asistente({ empresaId }: { empresaId: number }) {
                   {m.respuesta.enlace && (
                     <Link className="burbuja-enlace" href={m.respuesta.enlace.href}>{m.respuesta.enlace.texto}</Link>
                   )}
+                  {m.respuesta.modo === "reglas" && (
+                    <p className="burbuja-modo">Respuesta automática sin IA: la IA no está disponible en este momento.</p>
+                  )}
                 </div>
               ),
             )}
@@ -182,9 +195,9 @@ export function Asistente({ empresaId }: { empresaId: number }) {
               ref={entrada}
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              maxLength={300}
+              maxLength={500}
               autoComplete="off"
-              placeholder="Escribe tu pregunta…"
+              placeholder="Pregunta lo que quieras de la bodega…"
             />
             <button type="submit" className="asistente-enviar" disabled={ocupado || !texto.trim()} aria-label="Enviar pregunta">
               <Icono nombre="enviar" tamano={18} />

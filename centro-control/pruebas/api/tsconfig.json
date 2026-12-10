@@ -28,6 +28,9 @@
       ],
       "nodemailer": [
         "./mocks/nodemailer.ts"
+      ],
+      "ai": [
+        "./mocks/ai.ts"
       ]
     }
   }

@@ -14,8 +14,8 @@ import type { Celda, Respuesta, Tono } from "./tipos";
 const MAX_FILAS = 12;
 const ZONAS_ALMACEN = ["CONGELADO", "REFRIGERADO", "SECO"];
 
-type Empresa = { id: number; nombre: string };
-type Contexto = Catalogo & { empresa: Empresa; nombres: Map<string, string> };
+export type Empresa = { id: number; nombre: string };
+export type Contexto = Catalogo & { empresa: Empresa; nombres: Map<string, string> };
 
 export async function catalogo(empresa: number): Promise<Catalogo> {
   const [productos, zonas, ubicaciones] = await Promise.all([
@@ -28,11 +28,22 @@ export async function catalogo(empresa: number): Promise<Catalogo> {
   return { productos, zonas, ubicaciones: ubicaciones.map((u) => u.codigo) };
 }
 
-export async function responder(pregunta: string, empresa: Empresa): Promise<Respuesta> {
+export async function contexto(empresa: Empresa): Promise<Contexto> {
   const cat = await catalogo(empresa.id);
-  const ctx: Contexto = { ...cat, empresa, nombres: new Map(cat.productos.map((p) => [p.sku, p.nombre])) };
-  const i = interpretar(pregunta, cat);
+  return { ...cat, empresa, nombres: new Map(cat.productos.map((p) => [p.sku, p.nombre])) };
+}
 
+/** Asistente por reglas: entiende la pregunta con el intérprete y responde. */
+export async function responder(pregunta: string, empresa: Empresa): Promise<Respuesta> {
+  const ctx = await contexto(empresa);
+  return ejecutar(ctx, interpretar(pregunta, ctx));
+}
+
+/**
+ * Ejecuta una consulta del asistente. La usan las reglas y también la IA
+ * (cada herramienta de la IA arma una Interpretacion y llama aquí).
+ */
+export async function ejecutar(ctx: Contexto, i: Interpretacion): Promise<Respuesta> {
   switch (i.intencion) {
     case "AYUDA": return ayuda(ctx);
     case "UBICACION":
@@ -76,7 +87,7 @@ export async function bienvenida(empresa: Empresa, nombrePersona: string): Promi
     intencion: "BIENVENIDA",
     texto:
       `Hola, ${nombrePersona}. Soy el asistente de la bodega de **${empresa.nombre}**. ` +
-      "Pregúntame dónde está un producto, qué está por vencer, cuánto espacio queda o qué movió un robot.",
+      "Pregúntame con tus palabras: dónde está un producto, qué está por vencer, cuánto espacio queda, qué despachar o qué movió un robot.",
     sugerencias: sugerencias.slice(0, 5),
   };
 }
@@ -431,7 +442,7 @@ async function stock(ctx: Contexto, i: Interpretacion): Promise<Respuesta> {
           [1, 2, 3, 4])
       : undefined,
     enlace: { texto: "Ver en inventario", href: `/inventario?q=${i.productos[0]}` },
-    sugerencias: [`¿Dónde hay ${minuscula(filas[0]?.producto ?? i.productos[0])}?`, "¿Qué productos hay que reponer?"],
+    sugerencias: filas[0] ? [`¿Dónde hay ${minuscula(filas[0].producto)}?`, "¿Qué productos hay que reponer?"] : ["¿Qué productos hay que reponer?"],
   };
 }
 

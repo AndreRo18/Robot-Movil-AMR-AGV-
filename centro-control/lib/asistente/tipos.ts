@@ -15,4 +15,6 @@ export type Respuesta = {
   enlace?: { texto: string; href: string };
   /** Preguntas que se pueden tocar para seguir. */
   sugerencias: string[];
+  /** «ia» si respondió la IA; «reglas» si respondió el asistente sin IA (respaldo). */
+  modo?: "ia" | "reglas";
 };
