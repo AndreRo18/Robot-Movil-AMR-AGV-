@@ -26,6 +26,10 @@ export const auth0 = new Auth0Client({
     scope: "openid profile email",
     // Pantalla de ingreso en español
     ui_locales: "es",
+    // El tenant de Auth0 se comparte con otras páginas (por ejemplo PyxisBot) y
+    // Auth0 guarda UNA sola sesión para todo el tenant. Pedir siempre el ingreso
+    // evita entrar con la cuenta que se usó en otra página.
+    prompt: "login",
     ...(audience ? { audience } : {}),
   },
   session: {
