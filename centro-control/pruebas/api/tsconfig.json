@@ -31,6 +31,9 @@
       ],
       "ai": [
         "./mocks/ai.ts"
+      ],
+      "jose": [
+        "./mocks/jose.ts"
       ]
     }
   }

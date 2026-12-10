@@ -4,6 +4,7 @@ import { puede } from "@/lib/permisos";
 import { unaFila } from "@/lib/db";
 import { Lateral } from "@/components/Lateral";
 import { Asistente } from "@/components/Asistente";
+import { RegistroEmpresa } from "@/components/RegistroEmpresa";
 
 export const dynamic = "force-dynamic";
 
@@ -34,19 +35,21 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
 
   if (s.estado === "SIN_EMPRESA") {
     return (
-      <PantallaCentro titulo="Aún no perteneces a ninguna empresa">
+      <PantallaCentro titulo="Registra tu empresa">
         <p className="secundario">
-          Ingresaste como <strong>{s.email}</strong>. Para entrar, el administrador de tu empresa debe invitar
-          exactamente este correo desde <em>Equipo e invitaciones</em>.
+          Hola, <strong>{s.nombre}</strong>. Ingresaste como <strong>{s.email}</strong> y tu cuenta aún no pertenece a ninguna
+          empresa. Si eres el primero de tu empresa, regístrala aquí. Si te invitaron, verifica tu correo y vuelve a intentarlo:
+          entrarás directo a la empresa que te invitó.
         </p>
         {!s.correoVerificado && (
           <div className="aviso" data-tono="advertencia">
-            Tu correo todavía no está verificado. Abre el mensaje de verificación que te envió el sistema de ingreso
-            y vuelve a entrar; las invitaciones solo se aceptan con un correo verificado.
+            Tu correo todavía no está verificado. Abre el mensaje de verificación que te envió el sistema de ingreso y vuelve
+            a entrar: hace falta para registrar una empresa o aceptar una invitación.
           </div>
         )}
+        <RegistroEmpresa habilitado={s.correoVerificado} />
         <div className="fila">
-          <a className="boton" href="/tablero">Ya me invitaron, volver a intentar</a>
+          <a className="boton" data-variante="secundario" href="/tablero">Ya me invitaron, volver a intentar</a>
           <a className="boton" data-variante="secundario" href="/auth/logout">Usar otro correo</a>
         </div>
       </PantallaCentro>

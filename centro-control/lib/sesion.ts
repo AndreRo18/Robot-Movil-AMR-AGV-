@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
-import { auth0 } from "./auth0";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { auth0, audienciaApi, emisorAuth0 } from "./auth0";
 import { consulta, unaFila } from "./db";
 import { noAutenticado, sinPermiso, ErrorApi } from "./errores";
 import { puede, type Permiso, type RolUsuario } from "./permisos";
@@ -39,7 +40,7 @@ export type Actor = ActorUsuario | ActorEquipo;
 export type EstadoSesion =
   | { estado: "SIN_SESION" }
   | { estado: "DESACTIVADO" }
-  | { estado: "SIN_EMPRESA"; email: string; nombre: string; correoVerificado: boolean }
+  | { estado: "SIN_EMPRESA"; usuarioId: number; email: string; nombre: string; correoVerificado: boolean }
   | { estado: "OK"; actor: ActorUsuario };
 
 export const COOKIE_EMPRESA = "ccb_empresa";
@@ -108,6 +109,22 @@ export const sesionActual = cache(async (): Promise<EstadoSesion> => {
     );
   }
 
+  const actor = await actorDeUsuario(
+    { id: usuario.id, es_superadmin: usuario.es_superadmin, empresa_activa_id: usuario.empresa_activa_id, nombre, email: correo },
+    Number((await cookies()).get(COOKIE_EMPRESA)?.value) || null,
+  );
+  if (!actor) return { estado: "SIN_EMPRESA", usuarioId: usuario.id, email: correo, nombre, correoVerificado: verificado };
+  return { estado: "OK", actor };
+});
+
+/**
+ * Arma el actor de una persona: sus empresas (todas si es superadmin) y la
+ * empresa activa (la preferida si todavía tiene acceso). null si no tiene empresa.
+ */
+async function actorDeUsuario(
+  usuario: { id: number; es_superadmin: boolean; empresa_activa_id: number | null; nombre: string; email: string },
+  preferida: number | null,
+): Promise<ActorUsuario | null> {
   // Superadmin: entra a todas las empresas como admin. Resto: sus membresías.
   const empresas = await consulta<EmpresaConRol>(
     usuario.es_superadmin
@@ -120,40 +137,42 @@ export const sesionActual = cache(async (): Promise<EstadoSesion> => {
     [usuario.id],
   );
 
-  if (!empresas.length) {
-    return { estado: "SIN_EMPRESA", email: correo, nombre, correoVerificado: verificado };
-  }
+  if (!empresas.length) return null;
 
-  const preferida = Number((await cookies()).get(COOKIE_EMPRESA)?.value) || usuario.empresa_activa_id;
-  const activa = empresas.find((e) => e.id === preferida) ?? empresas[0];
+  const activa = empresas.find((e) => e.id === (preferida ?? usuario.empresa_activa_id)) ?? empresas[0];
   const rol: RolUsuario = usuario.es_superadmin ? "admin" : activa.rol;
 
   return {
-    estado: "OK",
-    actor: {
-      tipo: "USUARIO",
-      id: usuario.id,
-      nombre,
-      email: correo,
-      superadmin: usuario.es_superadmin,
-      rol,
-      empresa: { id: activa.id, slug: activa.slug, nombre: activa.nombre, color: activa.color },
-      empresas,
-    },
+    tipo: "USUARIO",
+    id: usuario.id,
+    nombre: usuario.nombre,
+    email: usuario.email,
+    superadmin: usuario.es_superadmin,
+    rol,
+    empresa: { id: activa.id, slug: activa.slug, nombre: activa.nombre, color: activa.color },
+    empresas,
   };
-});
+}
 
 export async function usuarioActual(): Promise<ActorUsuario | null> {
   const s = await sesionActual();
   return s.estado === "OK" ? s.actor : null;
 }
 
-/** Equipo autenticado con "Authorization: Bearer ccb_…". */
-async function equipoDesdeCabecera(req: Request): Promise<ActorEquipo | null | undefined> {
+/**
+ * Actor desde la cabecera "Authorization: Bearer …":
+ * - "ccb_…": clave de un robot o equipo (API key de la empresa).
+ * - Token de acceso de Auth0 emitido para la API del Centro de Control
+ *   (AUTH0_AUDIENCE). Tokens de otras APIs del mismo Auth0 (por ejemplo
+ *   PyxisBot) se rechazan. La empresa se elige con la cabecera "X-Empresa"
+ *   (id o slug); sin ella, la última que usó la persona.
+ * undefined = no hay cabecera; null = credencial inválida.
+ */
+async function actorDesdeCabecera(req: Request): Promise<Actor | null | undefined> {
   const cabecera = req.headers.get("authorization") ?? "";
   const m = cabecera.match(/^Bearer\s+(\S+)$/i);
   if (!m) return undefined;
-  if (!m[1].startsWith(PREFIJO_CLAVE)) return null;
+  if (!m[1].startsWith(PREFIJO_CLAVE)) return usuarioDesdeToken(m[1], req.headers.get("x-empresa"));
 
   const fila = await unaFila<{ id: number; nombre: string; dispositivo: string; empresa_id: number; slug: string; empresa: string; color: string }>(
     `UPDATE api_keys k SET ultimo_uso = now()
@@ -174,10 +193,46 @@ async function equipoDesdeCabecera(req: Request): Promise<ActorEquipo | null | u
   };
 }
 
-/** Quién hace la petición: equipo (API key) o persona (sesión), siempre dentro de una empresa. */
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+/** Persona autenticada con un token de acceso de Auth0 para la API del Centro de Control. */
+async function usuarioDesdeToken(token: string, empresaPedida: string | null): Promise<ActorUsuario | null> {
+  const audiencia = audienciaApi();
+  const emisor = emisorAuth0();
+  if (!audiencia || !emisor) return null; // la API de Auth0 no está configurada
+  let sub: string;
+  try {
+    jwks ??= createRemoteJWKSet(new URL(`${emisor}.well-known/jwks.json`));
+    const { payload } = await jwtVerify(token, jwks, { issuer: emisor, audience: audiencia, algorithms: ["RS256"] });
+    if (typeof payload.sub !== "string") return null;
+    sub = payload.sub;
+  } catch {
+    return null; // firma, emisor, audiencia o vencimiento inválidos
+  }
+
+  const usuario = await unaFila<{ id: number; activo: boolean; es_superadmin: boolean; empresa_activa_id: number | null; nombre: string; email: string }>(
+    `UPDATE usuarios SET ultimo_acceso = now() WHERE auth0_sub = $1
+     RETURNING id, activo, es_superadmin, empresa_activa_id, nombre, email`,
+    [sub],
+  );
+  if (!usuario?.activo) return null; // debe haber ingresado al menos una vez por la web
+
+  let preferida: number | null = null;
+  if (empresaPedida) {
+    const e = await unaFila<{ id: number }>(`SELECT id FROM empresas WHERE id::text = $1 OR slug = $1`, [empresaPedida.trim()]);
+    if (!e) return null;
+    preferida = e.id;
+  }
+  const actor = await actorDeUsuario(usuario, preferida);
+  // Si pidió una empresa a la que no pertenece, no se cambia en silencio a otra
+  if (actor && preferida && actor.empresa.id !== preferida) return null;
+  return actor;
+}
+
+/** Quién hace la petición: equipo (API key), persona con token de Auth0 o persona con sesión web. */
 export async function obtenerActor(req: Request): Promise<Actor | null> {
-  const equipo = await equipoDesdeCabecera(req);
-  if (equipo !== undefined) return equipo;
+  const desdeCabecera = await actorDesdeCabecera(req);
+  if (desdeCabecera !== undefined) return desdeCabecera;
   return usuarioActual();
 }
 
@@ -185,7 +240,7 @@ async function sinActor(req: Request): Promise<ErrorApi> {
   if (!req.headers.get("authorization")) {
     const s = await sesionActual();
     if (s.estado === "SIN_EMPRESA") {
-      return new ErrorApi(403, "SIN_EMPRESA", "Tu cuenta aún no pertenece a ninguna empresa: pide una invitación");
+      return new ErrorApi(403, "SIN_EMPRESA", "Tu cuenta aún no pertenece a ninguna empresa: registra la tuya o pide una invitación");
     }
     if (s.estado === "DESACTIVADO") return new ErrorApi(403, "CUENTA_DESACTIVADA", "Tu cuenta está desactivada");
   }

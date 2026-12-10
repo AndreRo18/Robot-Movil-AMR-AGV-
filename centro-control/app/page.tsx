@@ -31,8 +31,9 @@ export default async function Inicio() {
       </section>
       <section className="ingreso-acceso">
         <h2>Ingresa a tu empresa</h2>
-        <p className="secundario">El acceso es por invitación: el administrador de tu empresa te invita con tu correo y un rol. Si ya la recibiste, ingresa con ese mismo correo.</p>
+        <p className="secundario">Cada empresa tiene su propia bodega, su equipo y sus robots. Si tu empresa ya usa el Centro de Control, ingresa con el correo al que te invitaron. Si eres el primero, crea tu cuenta y registra tu empresa.</p>
         <a className="boton" data-tamano="grande" href="/auth/login?returnTo=/tablero">Ingresar</a>
+        <a className="boton" data-variante="secundario" data-tamano="grande" href="/auth/login?returnTo=/tablero&screen_hint=signup">Crear cuenta y registrar mi empresa</a>
       </section>
     </main>
   );

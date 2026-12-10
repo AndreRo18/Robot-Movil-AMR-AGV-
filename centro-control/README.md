@@ -26,7 +26,7 @@ Las credenciales viven solo en las variables de entorno de Vercel, marcadas como
 
 **Asistente de bodega.** Un botón redondo abajo a la derecha, en todas las pantallas del panel, abre una mini ventana de chat para preguntar en español: dónde está un producto, qué vence pronto (con plazo y zona), qué despachar primero (FEFO), qué caducados hay, cuánto espacio libre queda y dónde guardar una estiba según su temperatura, cuánto hay de un producto, qué reponer, qué hizo un robot y qué hay en una ubicación o zona. Funciona **con IA** (Vercel AI Gateway + AI SDK, modelo `anthropic/claude-haiku-5.5`, cambiable con `ASISTENTE_MODELO`): entiende preguntas libres y de seguimiento, pero las cifras salen siempre de herramientas de solo lectura sobre la empresa activa (`lib/asistente/ia.ts`). Si la IA no está disponible (sin crédito, sin conexión) o se define `ASISTENTE_IA=off`, responde el asistente por reglas (`interpretar.ts` + `responder.ts`) y el chat lo indica. Requiere crédito de AI Gateway en el equipo de Vercel; en Vercel se autentica sola con OIDC.
 
-**Varias empresas.** El administrador de la plataforma (correos en `ADMIN_EMAILS`) crea cada empresa cliente en *Administración › Empresas*. Opcionalmente le arma la bodega estándar (recepción, congelados, refrigerados, secos, puesto de caducados y 4 muelles) e invita a su primer administrador. Quien pertenece a varias empresas las cambia desde el selector de la barra lateral. Ninguna empresa ve los datos de otra.
+**Varias empresas, cada quien entra a la suya** (igual que en PyxisBot). Quien ingresa por primera vez y no pertenece a ninguna empresa registra la suya en la pantalla *Registra tu empresa* (con correo verificado): se crea con la bodega estándar y queda como administrador; luego invita a su equipo. Los invitados entran directo a la empresa que los invitó. Además, el administrador de la plataforma (correos en `ADMIN_EMAILS`) puede crear empresas cliente en *Administración › Empresas*. Opcionalmente le arma la bodega estándar (recepción, congelados, refrigerados, secos, puesto de caducados y 4 muelles) e invita a su primer administrador. Quien pertenece a varias empresas las cambia desde el selector de la barra lateral. Ninguna empresa ve los datos de otra.
 
 **Invitaciones por correo.** En *Equipo e invitaciones* el administrador de la empresa escribe un correo y un rol. La app **envía el correo de invitación desde Gmail** con un botón para aceptar; también se puede reenviar o copiar el enlace. Si el envío no está configurado o falla, la pantalla lo indica y ofrece el enlace para compartirlo a mano. Cuando la persona ingresa con **ese mismo correo verificado**, queda agregada a la empresa sin más pasos. Sin invitación no se ve ningún dato, aunque alguien cree una cuenta en Auth0.
 
@@ -120,7 +120,7 @@ npm run db:pruebas              # 18 pruebas de reglas de negocio (no dejan camb
 
 createdb cc_pruebas
 for f in db/migrations/*.sql db/seed/demo.sql; do psql cc_pruebas -f "$f"; done
-PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 72 pruebas de API (incluye el asistente)
+PRUEBAS_DB_URL=postgresql:///cc_pruebas npm run prueba:api   # 85 pruebas de API (incluye el asistente)
 ```
 
 GitHub Actions corre ambas en cada cambio de `centro-control/`.

@@ -68,3 +68,19 @@ export async function editarEmpresa(id: number, c: { nombre?: string; nit?: stri
 export async function fijarEmpresaActiva(usuarioId: number, empresaId: number) {
   await consulta(`UPDATE usuarios SET empresa_activa_id = $2 WHERE id = $1`, [usuarioId, empresaId]);
 }
+
+/**
+ * La persona que aún no pertenece a ninguna empresa registra la suya:
+ * se crea con la bodega estándar y ella queda como administradora.
+ */
+export async function registrarEmpresaPropia(usuarioId: number, d: { nombre: string; nit?: string; sector?: string }) {
+  const empresa = await crearEmpresa({ ...d, bodega_estandar: true }, usuarioId);
+  await consulta(
+    `INSERT INTO membresias (usuario_id, empresa_id, rol) VALUES ($1, $2, 'admin')
+     ON CONFLICT (usuario_id, empresa_id) DO UPDATE SET rol = 'admin', activo = true`,
+    [usuarioId, empresa.id],
+  );
+  await fijarEmpresaActiva(usuarioId, empresa.id);
+  await auditar(empresa.id, usuarioId, "empresa.registrada", "empresas", empresa.id, { nombre: d.nombre });
+  return empresa;
+}

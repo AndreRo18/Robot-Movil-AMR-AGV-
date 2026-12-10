@@ -864,3 +864,10 @@ input[aria-invalid="true"] { border-color: var(--critico); }
 .sim-boton-camion { background: #7030A0; border-color: #7030A0; font-weight: 600; }
 .sim-boton-camion:hover:not(:disabled) { background: #5c2785; border-color: #5c2785; }
 .sim-llega select { padding: 2px 4px; }
+
+/* Registro de la empresa propia (pantalla «sin empresa») */
+.registro-empresa { display: grid; gap: var(--e3); margin: var(--e4) 0; text-align: left; }
+.registro-empresa-fila { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
+.registro-empresa .boton { justify-self: start; }
+@media (max-width: 520px) { .registro-empresa-fila { grid-template-columns: 1fr; } }
+.ingreso-acceso .boton + .boton { margin-top: var(--e3); }

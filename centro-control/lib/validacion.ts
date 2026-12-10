@@ -163,6 +163,13 @@ export const empresaNueva = z.object({
   email_admin: correo.optional(),
 });
 
+/** Registro de la empresa propia de quien entra por primera vez (como en PyxisBot). */
+export const registroEmpresa = z.object({
+  nombre: z.string().trim().min(2, "Escribe el nombre de la empresa").max(120),
+  nit: textoOpcional(30),
+  sector: textoOpcional(60),
+});
+
 export const empresaEdicion = z
   .object({
     nombre: texto(120),

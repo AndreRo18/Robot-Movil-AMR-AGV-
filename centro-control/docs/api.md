@@ -8,8 +8,9 @@ Base: `https://TU-APP.vercel.app/api/v1`
 |---|---|
 | Personas (navegador) | Cookie de sesión de Auth0 (ingresando por `/auth/login`) |
 | Equipos (AMR, AGV, brazo, estación) | Cabecera `Authorization: Bearer ccb_…` |
+| Otras aplicaciones con ingreso de Auth0 (app móvil, integraciones) | Cabecera `Authorization: Bearer <token de acceso de Auth0>` emitido para la API del Centro de Control (`AUTH0_AUDIENCE`). Opcional: `X-Empresa: <id o slug>` para elegir la empresa |
 
-Si se envía la cabecera `Authorization`, la cookie se ignora.
+Si se envía la cabecera `Authorization`, la cookie se ignora. Un token de Auth0 solo se acepta si su emisor es el tenant configurado (`AUTH0_DOMAIN`) y su audiencia es la API del Centro de Control: un token emitido para otra API del mismo Auth0 (por ejemplo la de PyxisBot) responde `401`. La persona debe haber ingresado al menos una vez por la web.
 
 **Empresa activa.** Todo dato pertenece a una empresa. Un equipo opera siempre en la empresa de su clave. Una persona opera en la empresa elegida con `POST /sesion/empresa` (se guarda en cookie); si no ha elegido, usa la última empresa usada o la primera a la que pertenece. Si la cuenta aún no pertenece a ninguna empresa, la API responde `403 SIN_EMPRESA`.
 
@@ -116,6 +117,7 @@ Sistema   SALIDA    DSP-M2                    (camión despachado)
 | POST | `/invitaciones/{id}/reenviar` | `usuarios:gestionar` | Vuelve a enviar el correo de una invitación pendiente |
 | POST | `/correo/prueba` | `usuarios:gestionar` | Envía un correo de prueba a quien lo pide |
 | DELETE | `/invitaciones/{id}` | `usuarios:gestionar` | Revoca una invitación pendiente |
+| POST | `/registro-empresa` | sesión sin empresa y correo verificado | `{ nombre, nit?, sector? }`. Registra la empresa propia con la bodega estándar y deja a la persona como administradora. `409 YA_TIENE_EMPRESA` si ya pertenece a una |
 | PUT | `/configuracion` | `configuracion:gestionar` | Cambia los umbrales de vencimiento de la empresa |
 | GET | `/empresas` | autenticado | Plataforma: todas con métricas; resto: las propias |
 | POST | `/empresas` | plataforma | Crea empresa `{nombre, nit?, sector?, bodega_estandar, email_admin?}` |
