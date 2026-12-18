@@ -1,6 +1,6 @@
-# IA propia de bodega (Qwen3 en la nube)
+# IA propia de bodega (modelo abierto en la nube)
 
-El asistente de Nexor funciona con una IA propia: **Qwen3** (licencia Apache 2.0), alojado en un servidor en la nube con una API compatible con OpenAI. No hay cobro por pregunta ni dependencia de un proveedor de IA. La especialización se hace con **prompt engineering**: identidad, reglas, ejemplos, herramientas y evaluación. El modelo no se reentrena cada vez que cambia el inventario.
+El asistente de Nexor funciona con una IA propia: un **modelo abierto** con licencia Apache 2.0 (**gpt-oss** en Ollama Cloud, o **Qwen3** en un servidor propio) con una API compatible con OpenAI. No hay cobro por pregunta ni dependencia de un proveedor de IA. La especialización se hace con **prompt engineering**: identidad, reglas, ejemplos, herramientas y evaluación. El modelo no se reentrena cada vez que cambia el inventario.
 
 ```
 Nexor (Vercel) ── /api/v1/asistente ──► lib/asistente/ia.ts
@@ -26,7 +26,7 @@ Nexor (Vercel) ── /api/v1/asistente ──► lib/asistente/ia.ts
 | Archivo | Qué hace |
 |---|---|
 | `lib/asistente/ia.ts` | Coordina el modelo, el prompt, las herramientas y la respuesta; si falla, responden las reglas |
-| `lib/asistente/modelo.ts` | Elige la IA propia (`IA_PROPIA_URL`) o el AI Gateway; quita el `<think>` de Qwen3 |
+| `lib/asistente/modelo.ts` | Elige la IA propia (`IA_PROPIA_URL`) o el AI Gateway; nivel de razonamiento (`IA_PROPIA_RAZONAMIENTO`); quita el `<think>` de Qwen3 |
 | `lib/asistente/prompt/identidad.ts` | Quién es la IA, para quién trabaja y su objetivo |
 | `lib/asistente/prompt/reglas.ts` | FIFO/FEFO, caducados, temperatura, capacidad, cómo responder, órdenes, cuándo no responder |
 | `lib/asistente/prompt/ejemplos.ts` | Ejemplos de comportamiento (*few-shot*) |
@@ -54,6 +54,17 @@ El rol **Consulta** nunca recibe órdenes listas. Las entradas nuevas, los ajust
 ## 3. Montar el servidor de IA en la nube
 
 No se instala nada pesado en tu computador: los pesos del modelo viven en la nube.
+
+### Opción recomendada · Ollama Cloud (sin servidor que administrar)
+- Ollama ejecuta el modelo en su nube; Nexor se conecta a `https://ollama.com/v1`, compatible con OpenAI.
+- **Modelo:** `gpt-oss:20b` (OpenAI, Apache 2.0, entrenado para usar herramientas). Alternativas Apache 2.0 del catálogo: `gpt-oss:120b` (más preciso) y `gemma4:31b`. En diciembre de 2026 Ollama Cloud no tiene modelos Qwen.
+- **Costo:** se paga por uso con créditos (*Pay as you go*). `gpt-oss:20b` cuesta 0,07 USD por millón de tokens de entrada y 0,30 por millón de salida. Una pregunta de Nexor usa cerca de 10 000 tokens, así que **5 USD alcanzan para miles de preguntas**. Es más barato fuera de 12:00 a 18:00 UTC entre semana y todo el fin de semana.
+- **Pasos:**
+  1. Crear cuenta en **ollama.com** (*Sign in*).
+  2. Comprar créditos en *Settings › Billing* (por ejemplo, 5 USD) sin recarga automática.
+  3. Crear la API key en **ollama.com/settings/keys**.
+  4. En Vercel: `IA_PROPIA_URL=https://ollama.com/v1`, `IA_PROPIA_MODELO=gpt-oss:20b`, `IA_PROPIA_CLAVE=<API key>`, `IA_PROPIA_TIEMPO=55000`, y **Redeploy**.
+- gpt-oss no permite apagar el razonamiento: Nexor lo deja en `low` para responder rápido. Si quieres respuestas más pensadas, pon `IA_PROPIA_RAZONAMIENTO=medium`.
 
 ### Opción A · Pruebas gratis: Oracle Cloud Always Free (sin GPU)
 - Máquina `VM.Standard.A1.Flex` con 4 OCPU, 24 GB y Ubuntu 24.04. Es gratis de forma permanente: Oracle hace una retención de prueba de 1 USD en la tarjeta y luego la devuelve.
@@ -83,10 +94,11 @@ No se instala nada pesado en tu computador: los pesos del modelo viven en la nub
 
 | Variable | Ejemplo | Para qué |
 |---|---|---|
-| `IA_PROPIA_URL` | `https://ia.tudominio.com/v1` | Activa la IA propia (termina en `/v1`) |
-| `IA_PROPIA_MODELO` | `qwen3:4b` (Ollama) o `Qwen/Qwen3-4B` (vLLM) | Nombre del modelo en el servidor |
-| `IA_PROPIA_CLAVE` | *(secreta)* | La misma clave del servidor |
+| `IA_PROPIA_URL` | `https://ollama.com/v1` (Ollama Cloud) o `https://ia.tudominio.com/v1` | Activa la IA propia (termina en `/v1`) |
+| `IA_PROPIA_MODELO` | `gpt-oss:20b` (Ollama Cloud), `qwen3:4b` (Ollama) o `Qwen/Qwen3-4B` (vLLM) | Nombre del modelo en el servidor |
+| `IA_PROPIA_CLAVE` | *(secreta)* | API key de Ollama Cloud o la clave de tu servidor |
 | `IA_PROPIA_TIEMPO` | `45000` | Milisegundos máximos por respuesta |
+| `IA_PROPIA_RAZONAMIENTO` | `low` | `none`, `low`, `medium` o `high` (por defecto `low` en gpt-oss) |
 
 Sin `IA_PROPIA_URL` se usa el AI Gateway como antes. Con `ASISTENTE_IA=off` solo responden las reglas.
 

@@ -29,6 +29,7 @@ Las credenciales viven solo en las variables de entorno de Vercel, marcadas como
 | `IA_PROPIA_MODELO` | | Modelo en ese servidor: `qwen3:4b` (Ollama) o `Qwen/Qwen3-4B` (vLLM) |
 | `IA_PROPIA_CLAVE` | | Clave secreta del servidor de IA (Bearer) |
 | `IA_PROPIA_TIEMPO` | | Milisegundos máximos por respuesta (por defecto 45000) |
+| `IA_PROPIA_RAZONAMIENTO` | | `none`, `low`, `medium` o `high`: cuánto razona el modelo antes de responder (por defecto `low` en gpt-oss) |
 | `ASISTENTE_MODELO` | | Modelo del AI Gateway, solo si no hay `IA_PROPIA_URL` (por defecto `anthropic/claude-haiku-5.5`) |
 | `ASISTENTE_IA` | | `off` para usar solo el asistente por reglas |
 | `AI_GATEWAY_API_KEY` | local | Solo fuera de Vercel; en Vercel el AI Gateway usa OIDC |
@@ -83,7 +84,7 @@ Las pruebas de la API usan dobles de Neon (psql local), Auth0, IA, jose y correo
 - `SMTP_USUARIO` y `SMTP_CLAVE` en Vercel. En *Equipo e invitaciones* está el botón **Enviarme un correo de prueba**. Gmail permite unos 500 envíos al día.
 
 **IA propia del asistente (Qwen3)**
-- Servidor en Modal (GPU, producción) u Oracle Always Free (CPU, pruebas): ver [ia-propia.md](ia-propia.md).
+- Ollama Cloud (`https://ollama.com/v1`, modelo `gpt-oss:20b`), servidor en Modal (GPU) u Oracle Always Free (CPU): ver [ia-propia.md](ia-propia.md).
 - `IA_PROPIA_URL`, `IA_PROPIA_MODELO` e `IA_PROPIA_CLAVE` en Vercel. Evaluación con `npm run evaluar:ia`.
 
 **Vercel AI Gateway (asistente, opcional)**

@@ -2,6 +2,11 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.10.1 · 2026-12-18 · Ollama Cloud
+- El asistente se conecta a Ollama Cloud (`https://ollama.com/v1`) con `gpt-oss:20b` u otro modelo abierto del catálogo.
+- Nueva variable `IA_PROPIA_RAZONAMIENTO` (`none`, `low`, `medium`, `high`); en gpt-oss queda en `low` por defecto para responder rápido.
+- El registro de Vercel muestra el código HTTP y la respuesta del servidor de IA cuando falla.
+
 ## 1.10.0 · 2026-12-17 · IA propia con Qwen3
 - El asistente usa una IA propia: Qwen3 (Apache 2.0) en un servidor compatible con OpenAI (`IA_PROPIA_URL`); el AI Gateway queda como alternativa.
 - Prompt maestro por módulos en `lib/asistente/prompt/`: identidad, reglas de negocio, forma de responder, órdenes, cuándo no responder, ejemplos y seguridad.
