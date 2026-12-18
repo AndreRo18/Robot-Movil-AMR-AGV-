@@ -2,6 +2,13 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.11.0 · 2026-12-18 · Marca Nexor y portada
+- Logo de Nexor: una N hecha con dos parales de rack y la ruta amarilla de un robot que termina en una estiba (`components/marca/LogoNexor.tsx`, ícono de la pestaña en `app/icon.svg`).
+- Portada pública nueva: explica qué es Nexor y trae un plano interactivo de la bodega donde el visitante recibe un camión, despacha por FEFO o retira caducados y ve al AMR y a los AGV moverse, con la ocupación por zona y el registro de movimientos (datos de ejemplo).
+- Secciones: qué hace Nexor, el recorrido de una estiba, sectores y registro de la bodega. Funciona en celular, con teclado y respeta «reducir movimiento».
+- La marca Nexor en la barra lateral, el título de la pestaña y los correos de invitación.
+- Sin cambios en la API ni en la base de datos.
+
 ## 1.10.1 · 2026-12-18 · Ollama Cloud
 - El asistente se conecta a Ollama Cloud (`https://ollama.com/v1`) con `gpt-oss:20b` u otro modelo abierto del catálogo.
 - Nueva variable `IA_PROPIA_RAZONAMIENTO` (`none`, `low`, `medium`, `high`); en gpt-oss queda en `low` por defecto para responder rápido.
