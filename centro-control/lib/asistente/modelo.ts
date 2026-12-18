@@ -4,9 +4,9 @@ import type { LanguageModel } from "ai";
 
 // Qué modelo usa el asistente.
 //
-// 1. IA propia (recomendada): Qwen3 (Apache 2.0) en un servidor propio en la nube
-//    con una API compatible con OpenAI: vLLM, Ollama o llama.cpp. Se activa con
-//    IA_PROPIA_URL. Así no se paga por pregunta ni se depende de un proveedor.
+// 1. IA propia (recomendada): un modelo abierto (Qwen3, gpt-oss, Gemma 4…) en un
+//    servidor con API compatible con OpenAI: Ollama Cloud, vLLM, Ollama o
+//    llama.cpp. Se activa con IA_PROPIA_URL.
 // 2. Vercel AI Gateway: solo si no hay IA propia configurada (variable
 //    ASISTENTE_MODELO, por defecto Claude Haiku).
 //
@@ -15,6 +15,11 @@ import type { LanguageModel } from "ai";
 //   IA_PROPIA_MODELO  nombre del modelo en el servidor (por defecto qwen3:4b)
 //   IA_PROPIA_CLAVE   clave secreta que el servidor exige (Bearer)
 //   IA_PROPIA_TIEMPO  milisegundos máximos por respuesta (por defecto 45000)
+//   IA_PROPIA_RAZONAMIENTO  none | low | medium | high: cuánto «piensa» el modelo
+//                     antes de responder (por defecto low en gpt-oss; menos = más rápido)
+//
+// Ollama Cloud: IA_PROPIA_URL=https://ollama.com/v1, IA_PROPIA_MODELO=gpt-oss:20b
+// e IA_PROPIA_CLAVE con la API key de ollama.com/settings/keys.
 
 export type ModeloAsistente = {
   modelo: LanguageModel;
@@ -24,7 +29,11 @@ export type ModeloAsistente = {
   /** Los modelos Qwen3 piensan antes de responder; se apaga para ganar velocidad. */
   qwen3: boolean;
   tiempoMs: number;
+  /** Opciones propias del proveedor (por ejemplo, el nivel de razonamiento). */
+  opciones?: Record<string, Record<string, string>>;
 };
+
+const NIVELES = ["none", "low", "medium", "high"];
 
 export function elegirModelo(): ModeloAsistente {
   const url = process.env.IA_PROPIA_URL?.trim();
@@ -35,6 +44,9 @@ export function elegirModelo(): ModeloAsistente {
       baseURL: url.replace(/\/+$/, ""),
       apiKey: process.env.IA_PROPIA_CLAVE?.trim() || undefined,
     });
+    // gpt-oss no permite apagar el razonamiento: se deja en «low» para responder rápido
+    const pedido = process.env.IA_PROPIA_RAZONAMIENTO?.trim().toLowerCase();
+    const razonamiento = pedido && NIVELES.includes(pedido) ? pedido : /gpt-oss/i.test(nombre) ? "low" : undefined;
     return {
       modelo: proveedor.chatModel(nombre),
       proveedor: "propia",
@@ -42,6 +54,7 @@ export function elegirModelo(): ModeloAsistente {
       // «nexor» = Qwen3 con el adaptador LoRA propio
       qwen3: /qwen-?3|nexor/i.test(nombre),
       tiempoMs: Number(process.env.IA_PROPIA_TIEMPO) || 45_000,
+      opciones: razonamiento ? { "ia-propia": { reasoningEffort: razonamiento } } : undefined,
     };
   }
   const nombre = process.env.ASISTENTE_MODELO || "anthropic/claude-haiku-5.5";

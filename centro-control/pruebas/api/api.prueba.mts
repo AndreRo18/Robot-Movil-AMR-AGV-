@@ -288,6 +288,16 @@ gIA.__ia = { texto: "Listo." };
 r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
 const conQwen = gIA.__iaLlamadas!.at(-1)! as any;
 espera("IA propia: usa el servidor propio con Qwen3 y apaga el modo de razonamiento", conQwen.instructions.trim().endsWith("/no_think") && conQwen.model?.modelId === "Qwen/Qwen3-4B" && !conQwen.providerOptions, { modelo: conQwen.model?.modelId, fin: conQwen.instructions.slice(-20) });
+process.env.IA_PROPIA_URL = "https://ollama.com/v1";
+process.env.IA_PROPIA_MODELO = "gpt-oss:20b";
+gIA.__ia = { texto: "Listo." };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
+const conOllama = gIA.__iaLlamadas!.at(-1)! as any;
+espera("Ollama Cloud: gpt-oss con razonamiento bajo y sin /no_think", conOllama.model?.modelId === "gpt-oss:20b" && conOllama.providerOptions?.["ia-propia"]?.reasoningEffort === "low" && !conOllama.instructions.trim().endsWith("/no_think"), { modelo: conOllama.model?.modelId, opciones: conOllama.providerOptions });
+process.env.IA_PROPIA_RAZONAMIENTO = "medium";
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
+espera("Ollama Cloud: IA_PROPIA_RAZONAMIENTO cambia el nivel", (gIA.__iaLlamadas!.at(-1)! as any).providerOptions?.["ia-propia"]?.reasoningEffort === "medium", "");
+delete process.env.IA_PROPIA_RAZONAMIENTO;
 delete process.env.IA_PROPIA_URL;
 delete process.env.IA_PROPIA_MODELO;
 

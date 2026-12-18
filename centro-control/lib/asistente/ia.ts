@@ -6,8 +6,8 @@ import { elegirModelo, limpiarTexto } from "./modelo";
 import { instrucciones } from "./prompt";
 import type { Respuesta } from "./tipos";
 
-// Coordinador de la IA de bodega: une el modelo (Qwen3 propio en la nube o el
-// AI Gateway), el prompt maestro por módulos, las herramientas y la respuesta.
+// Coordinador de la IA de bodega: une el modelo (modelo abierto propio en la nube,
+// como Ollama Cloud o Qwen3 en vLLM, o el AI Gateway), el prompt maestro por módulos, las herramientas y la respuesta.
 //
 // El modelo entiende la pregunta libre y decide qué consultar, pero NO toca la
 // base de datos: usa herramientas de solo lectura limitadas a la empresa de la
@@ -55,7 +55,7 @@ export async function responderConIA(
       maxOutputTokens: 700,
       temperature: m.proveedor === "propia" ? 0.2 : undefined,
       timeout: m.tiempoMs,
-      providerOptions: m.proveedor === "gateway" ? { gateway: { user: usuario, tags: ["asistente-bodega"] } } : undefined,
+      providerOptions: m.proveedor === "gateway" ? { gateway: { user: usuario, tags: ["asistente-bodega"] } } : m.opciones,
     });
 
     // La propuesta (si hay) manda; si no, la tabla sale de la última consulta con datos
