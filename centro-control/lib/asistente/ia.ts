@@ -72,7 +72,18 @@ export async function responderConIA(
       modo: "ia",
     };
   } catch (e) {
-    console.error(`[asistente] la IA (${m.proveedor}: ${m.nombre}) no respondió; se usan las reglas:`, e instanceof Error ? e.message : e);
+    console.error(`[asistente] la IA (${m.proveedor}: ${m.nombre}) no respondió; se usan las reglas: ${detalleError(e)}`);
     return { ...(await responder(pregunta, empresa)), modo: "reglas" };
   }
+}
+
+/** Texto útil del error del servidor de IA: código HTTP y respuesta, sin la clave. */
+function detalleError(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  const x = e as Error & { statusCode?: number; responseBody?: string; cause?: unknown };
+  const partes = [`${e.name}: ${e.message || "(sin mensaje)"}`];
+  if (x.statusCode) partes.push(`HTTP ${x.statusCode}`);
+  if (x.responseBody) partes.push(`respuesta: ${x.responseBody.slice(0, 500)}`);
+  if (x.cause instanceof Error) partes.push(`causa: ${x.cause.name}: ${x.cause.message}`);
+  return partes.join(" · ");
 }
