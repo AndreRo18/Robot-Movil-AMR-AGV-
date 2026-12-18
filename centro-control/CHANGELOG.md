@@ -2,6 +2,14 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.10.0 · 2026-12-17 · IA propia con Qwen3
+- El asistente usa una IA propia: Qwen3 (Apache 2.0) en un servidor compatible con OpenAI (`IA_PROPIA_URL`); el AI Gateway queda como alternativa.
+- Prompt maestro por módulos en `lib/asistente/prompt/`: identidad, reglas de negocio, forma de responder, órdenes, cuándo no responder, ejemplos y seguridad.
+- Herramientas separadas en `lib/asistente/herramientas/`. Nueva `proponer_movimiento`: la IA deja lista una orden de traslado o salida y la persona la confirma en el chat.
+- Banco de evaluación de 100 preguntas y `npm run evaluar:ia`, con exactitud, herramientas, seguridad y latencia.
+- Despliegue del servidor de IA en `ia-servidor/`: Modal con GPU L4 (vLLM) u Oracle Always Free (Ollama).
+- Sin cambios en la base de datos.
+
 ## 1.9.0 · 2026-12-10 · Organización
 - Componentes por tema (`ui`, `marco`, `inventario`, `catalogo`, `admin`, `asistente`, `registro`, `simulacion`); los archivos grandes de administración y catálogo se dividieron por pantalla.
 - Estilos divididos en `app/estilos/` por área.
