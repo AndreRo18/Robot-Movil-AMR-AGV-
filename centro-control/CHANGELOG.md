@@ -2,6 +2,10 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.11.3 · 2026-12-22 · Más tiempo para la IA en CPU
+- La ruta del asistente admite hasta 300 s (antes 60) e `IA_PROPIA_TIEMPO` se limita a 280 s.
+- El chat avisa a los 8 segundos que la primera respuesta puede tardar si el servidor de IA estaba apagado.
+
 ## 1.11.2 · 2026-12-22 · Modal sin GPU más económico
 - El servidor en CPU usa 4 núcleos y 8 GB y se apaga a los 2 minutos sin preguntas (`NUCLEOS` y `APAGADO` lo cambian al desplegar).
 
