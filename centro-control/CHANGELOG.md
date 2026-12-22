@@ -11,6 +11,13 @@ Cambios del Centro de Control por versión. Las fechas son las del despliegue en
 - El pie de página dice «Centro de control para bodegas y almacenes».
 - Respeta «reducir movimiento»: sin animación se ve la primera palabra fija. Sin cambios en la API ni en la base de datos.
 
+## 1.12.0 · 2026-12-22 · Camiones programados en la base de datos
+- **Migración 006:** tabla `camiones` con la programación de recepción de cada bodega. Antes vivía solo en el navegador de quien programaba, así que ni el equipo ni el asistente la veían.
+- API `GET/PUT /api/v1/camiones` y `DELETE /api/v1/camiones/{id}`.
+- La Simulación 3D carga los camiones del servidor, sube los que solo estaban en el navegador (no se pierde lo ya programado) y guarda cada cambio. Si no hay conexión, sigue con la copia local y lo avisa.
+- Asistente: intención `CAMIONES` («¿hay camiones programados hoy?», «qué camiones llegan mañana») y herramienta de IA `camiones_programados`. Prompt maestro v1.1.0.
+- 9 pruebas nuevas de la API (119 en total).
+
 ## 1.11.3 · 2026-12-22 · Más tiempo para la IA en CPU
 - La ruta del asistente admite hasta 300 s (antes 60) e `IA_PROPIA_TIEMPO` se limita a 280 s.
 - El chat avisa a los 8 segundos que la primera respuesta puede tardar si el servidor de IA estaba apagado.

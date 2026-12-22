@@ -77,6 +77,9 @@ Los códigos son estables: los equipos deben decidir por `codigo`, no por el tex
 | POST | `/movimientos` | `movimientos:registrar` (AJUSTE: `movimientos:ajustar`) | Registra un movimiento |
 | POST | `/lotes` | `movimientos:registrar` | Registra un lote de producción |
 | POST | `/caducados/trasladar` | `movimientos:registrar` | Registra el traslado de todos los caducados pendientes al puesto de caducados |
+| GET | `/camiones?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | `inventario:leer` | Camiones de recepción programados de la bodega (fechas opcionales) |
+| PUT | `/camiones` | `movimientos:registrar` | Crea o actualiza camiones programados: `{ camiones: [{ id, fecha, hora, placa, proveedor, fase, mezcla: { CG, RF, SC }, … }] }`; el objeto completo se guarda en `datos` |
+| DELETE | `/camiones/{id}` | `movimientos:registrar` | Quita un camión de la programación |
 
 **Cuerpo de `POST /movimientos`**
 

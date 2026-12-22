@@ -28,6 +28,7 @@ export type Intencion =
   | "STOCK_BAJO"
   | "ALERTAS"
   | "MOVIMIENTOS"
+  | "CAMIONES"
   | "DESPACHO"
   | "CONTENIDO_UBICACION"
   | "CONTENIDO_ZONA"
@@ -54,6 +55,10 @@ export type Interpretacion = {
   lote?: string;
   /** Solo lo de hoy («movimientos de hoy») */
   hoy?: boolean;
+  /** Solo lo de mañana («camiones de mañana») */
+  manana?: boolean;
+  /** Una fecha puntual AAAA-MM-DD (la usa la IA) */
+  fecha?: string;
 };
 
 const PALABRAS_VACIAS = new Set([
@@ -203,9 +208,10 @@ export function interpretar(pregunta: string, catalogo: Catalogo): Interpretacio
   let productos = extraerProductos(t, catalogo.productos);
   const zonas = extraerZonas(t, catalogo.zonas);
   const hoy = /\bhoy\b/.test(t);
+  const manana = /\bmanana\b/.test(t) && !/\bde la manana\b|\bpor la manana\b|\ben la manana\b/.test(t);
   const lote = t.match(/\blote\s+([a-z0-9][a-z0-9-]*)/)?.[1]?.toUpperCase();
 
-  const base = { productos, zonas, ubicacion, dispositivo, dias, hoy, lote };
+  const base = { productos, zonas, ubicacion, dispositivo, dias, hoy, manana, lote };
   const tiene = (re: RegExp) => re.test(t);
 
   // Banderas por tema
@@ -222,10 +228,12 @@ export function interpretar(pregunta: string, catalogo: Catalogo): Interpretacio
   const movimientos = tiene(/movimiento|historial|\bultim[oa]s?\b|que (hizo|movio|ha movido)|\bmovio\b|entradas|salidas|traslados|actividad/) || !!dispositivo;
   const donde = tiene(/\bdonde\b|ubicacion|ubicad|\bubica|en que (rack|posicion|zona|lugar|parte)|localiz|encuentr|\bbusc/);
   const contenido = tiene(/que hay en|que tiene|contenido|que esta en|que se guarda en|que guardamos en/);
+  const camiones = tiene(/\bcamion(es)?\b|tractomula|\brecepcion(es)? (programad|de mercancia|de hoy|de manana)|\bprogramad[oa]s? para recibir|\bque (llega|llegan) (hoy|manana)\b|\bdescargue/);
   const resumenGeneral = tiene(/como (esta|va|anda) (la )?bodega|resumen|estado general|panorama|como vamos/);
   const stock = tiene(/cuant[oa]s?|\bstock\b|existencia|inventario|unidades|kilos|\bkg\b|\btenemos\b|\bhay de\b|disponible|total/);
 
   if (ayuda && !productos.length && !zonas.length) return { ...base, intencion: "AYUDA" };
+  if (camiones) return { ...base, intencion: "CAMIONES" };
   if (ubicacion && !productos.length && !espacios) return { ...base, intencion: "CONTENIDO_UBICACION" };
 
   // Las palabras de zona («congelados») no deben convertirse en productos cuando se pregunta por espacio
