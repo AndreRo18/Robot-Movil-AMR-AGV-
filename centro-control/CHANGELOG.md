@@ -2,6 +2,9 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.11.2 · 2026-12-22 · Modal sin GPU más económico
+- El servidor en CPU usa 4 núcleos y 8 GB y se apaga a los 2 minutos sin preguntas (`NUCLEOS` y `APAGADO` lo cambian al desplegar).
+
 ## 1.11.1 · 2026-12-22 · Modal sin GPU
 - `ia-servidor/modal_qwen3_cpu.py`: Qwen3-4B en CPU con llama.cpp (`llama-server`) en Modal, compatible con OpenAI y con herramientas, para cuentas sin GPU.
 

@@ -5,7 +5,9 @@ con llama.cpp (llama-server), compatible con OpenAI y con herramientas.
 - Dirección:  https://<tu-usuario>--nexor-ia-cpu-servir.modal.run/v1
 - Más lento que con GPU: la primera respuesta tras encenderse puede tardar
   30-60 s; las siguientes reutilizan lo ya leído y son más rápidas.
-- Se apaga solo tras 10 minutos sin preguntas y se enciende con la siguiente.
+- Se apaga solo tras 2 minutos sin preguntas y se enciende con la siguiente.
+- Pensado para el crédito gratis de Modal sin tarjeta (1 USD al mes): 4 núcleos
+  y 8 GB, unos 0,2 USD por hora encendido.
 - Exige la clave IA_PROPIA_CLAVE (secreto «ia-propia» en Modal), la misma de Vercel.
 
 Uso (Colab o cualquier terminal con Python):
@@ -21,7 +23,8 @@ En Vercel:
 
 Variables opcionales al desplegar:
     MODELO_HF=Qwen/Qwen3-1.7B-GGUF:Q8_0   modelo más pequeño y rápido
-    NUCLEOS=16                            más núcleos = respuestas más rápidas
+    NUCLEOS=8                             más núcleos = más rápido, pero gasta más
+    APAGADO=10                            minutos sin preguntas antes de apagarse
     MINIMO=1                              deja el servidor siempre encendido
 """
 
@@ -31,7 +34,8 @@ import subprocess
 import modal
 
 MODELO_HF = os.environ.get("MODELO_HF", "Qwen/Qwen3-4B-GGUF:Q4_K_M")
-NUCLEOS = float(os.environ.get("NUCLEOS", "8"))
+NUCLEOS = float(os.environ.get("NUCLEOS", "4"))
+APAGADO = int(os.environ.get("APAGADO", "2"))
 MINIMO = int(os.environ.get("MINIMO", "0"))
 PUERTO = 8080
 
@@ -47,9 +51,9 @@ app = modal.App("nexor-ia-cpu")
 @app.function(
     image=imagen,
     cpu=NUCLEOS,
-    memory=12 * 1024,
+    memory=8 * 1024,
     min_containers=MINIMO,
-    scaledown_window=10 * 60,  # se apaga tras 10 min sin preguntas
+    scaledown_window=APAGADO * 60,  # se apaga tras APAGADO minutos sin preguntas
     timeout=24 * 60 * 60,
     secrets=[modal.Secret.from_name("ia-propia")],
     volumes={"/modelos": modelos},
