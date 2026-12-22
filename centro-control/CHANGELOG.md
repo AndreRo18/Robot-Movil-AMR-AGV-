@@ -6,6 +6,9 @@ Cambios del Centro de Control por versión. Las fechas son las del despliegue en
 - Nuevo lema de la portada con la palabra que rota: «El cerebro de tu bodega de frío / almacén / centro de distribución / bodega de secos».
 - Texto de presentación más directo y cuatro tarjetas bajo el lema: Sabe qué hay, Saca primero lo que vence, Mueve a los robots y Te responde en español.
 - La descripción del sitio habla de bodegas y almacenes, no solo de cadena de frío.
+- «Qué hace Nexor» pasa a una sección oscura con cinco tarjetas numeradas, ícono y títulos nuevos («Cada estiba, localizada», «Lo que vence, sale primero»…).
+- «Para quién es» reemplaza a «Para bodegas que no pueden romper la cadena de frío»: ocho sectores (avícola, lácteos y bebidas, farmacéutico, retail y comercio electrónico, operadores logísticos, manufactura, consumo masivo, agroindustria) y los roles del equipo que usan Nexor.
+- El pie de página dice «Centro de control para bodegas y almacenes».
 - Respeta «reducir movimiento»: sin animación se ve la primera palabra fija. Sin cambios en la API ni en la base de datos.
 
 ## 1.11.3 · 2026-12-22 · Más tiempo para la IA en CPU
