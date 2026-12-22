@@ -6,6 +6,7 @@ import { listar as listarAlertas } from "@/lib/repos/alertas";
 import { listar as listarMovimientos } from "@/lib/repos/movimientos";
 import type { Existencia, StockProducto } from "@/lib/tipos";
 import { interpretar, type Catalogo, type Interpretacion } from "./interpretar";
+import { planOptimizacion } from "./optimizacion";
 import type { Celda, Respuesta, Tono } from "./tipos";
 
 // El asistente responde con datos reales de la empresa activa. Cada intención
@@ -62,6 +63,7 @@ export async function ejecutar(ctx: Contexto, i: Interpretacion): Promise<Respue
     case "CONTENIDO_UBICACION": return contenidoUbicacion(ctx, i.ubicacion!);
     case "CONTENIDO_ZONA": return contenidoZona(ctx, i);
     case "RESUMEN": return resumenBodega(ctx);
+    case "OPTIMIZAR": return planOptimizacion(ctx, i.zonas);
     case "PRODUCTO_DESCONOCIDO": return productoDesconocido(ctx);
     default: return noEntendido(ctx);
   }

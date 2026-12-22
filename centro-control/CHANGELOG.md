@@ -2,6 +2,12 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.13.0 · 2026-12-22 · La IA arma el plan de optimización de la bodega
+- Nueva herramienta de la IA `plan_optimizacion`: lista ordenada y ejecutable de traslados para optimizar por espacio y tipo de producto (caducados a CAD, FEFO al nivel 1, estibas de más de 1.000 kg al nivel 1, lotes repartidos en un solo rack), con ocupación por zona, qué reponer y qué está en sobrestock.
+- Cuando la pregunta pide optimizar, reorganizar o un plan de ubicación, la IA queda obligada a usar esa herramienta en su primer paso.
+- Prompt 1.2.0 con la sección «Optimizar la bodega» y un ejemplo; el asistente por reglas también responde esa pregunta.
+- Pruebas: `npm run prueba:plan` y 3 preguntas nuevas en la evaluación. Sin cambios en la base de datos.
+
 ## 1.12.0 · 2026-12-22 · Portada para bodegas y almacenes
 - Nuevo lema de la portada con la palabra que rota: «El cerebro de tu bodega de frío / almacén / centro de distribución / bodega de secos».
 - Texto de presentación más directo y cuatro tarjetas bajo el lema: Sabe qué hay, Saca primero lo que vence, Mueve a los robots y Te responde en español.

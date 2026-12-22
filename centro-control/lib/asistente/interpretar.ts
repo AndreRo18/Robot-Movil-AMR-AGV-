@@ -32,6 +32,7 @@ export type Intencion =
   | "CONTENIDO_UBICACION"
   | "CONTENIDO_ZONA"
   | "RESUMEN"
+  | "OPTIMIZAR"
   | "FICHA_PRODUCTO"
   | "PRODUCTO_DESCONOCIDO"
   | "NO_ENTENDIDO";
@@ -223,6 +224,9 @@ export function interpretar(pregunta: string, catalogo: Catalogo): Interpretacio
   const donde = tiene(/\bdonde\b|ubicacion|ubicad|\bubica|en que (rack|posicion|zona|lugar|parte)|localiz|encuentr|\bbusc/);
   const contenido = tiene(/que hay en|que tiene|contenido|que esta en|que se guarda en|que guardamos en/);
   const resumenGeneral = tiene(/como (esta|va|anda) (la )?bodega|resumen|estado general|panorama|como vamos/);
+  const optimizar = tiene(
+    /optimiz|reorganiz|reacomod|reubica(r|cion) (la|las|los|el|mi|de la)|slotting|(ordenar|organizar|acomodar|distribuir)( mejor)? (la|mi) bodega|plan de (ubicacion|acomodo|reubicacion|bodega|organizacion|almacenamiento|optimizacion)|aprovechar (mejor )?(el )?espacio|mejor (distribucion|acomodo)|que (debo|tengo que|hay que) (mover|reacomodar|reorganizar)/,
+  );
   const stock = tiene(/cuant[oa]s?|\bstock\b|existencia|inventario|unidades|kilos|\bkg\b|\btenemos\b|\bhay de\b|disponible|total/);
 
   if (ayuda && !productos.length && !zonas.length) return { ...base, intencion: "AYUDA" };
@@ -232,6 +236,7 @@ export function interpretar(pregunta: string, catalogo: Catalogo): Interpretacio
   if (espacios && zonas.length && productos.length && !tiene(/guard|pong|almacen|met|ubic|acomod|cabe|caben/)) productos = [];
   const conProductos = { ...base, productos };
 
+  if (optimizar) return { ...conProductos, intencion: "OPTIMIZAR" };
   if (caducado && !espacios && !vencer) return { ...conProductos, intencion: "CADUCADOS" };
   if (fefo) return { ...conProductos, intencion: "FEFO" };
   if (vencer) return { ...conProductos, intencion: "POR_VENCER" };
