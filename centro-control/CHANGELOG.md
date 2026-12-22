@@ -2,6 +2,9 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.11.1 · 2026-12-22 · Modal sin GPU
+- `ia-servidor/modal_qwen3_cpu.py`: Qwen3-4B en CPU con llama.cpp (`llama-server`) en Modal, compatible con OpenAI y con herramientas, para cuentas sin GPU.
+
 ## 1.11.0 · 2026-12-18 · Marca Nexor y portada
 - Logo de Nexor: una N hecha con dos parales de rack y la ruta amarilla de un robot que termina en una estiba (`components/marca/LogoNexor.tsx`, ícono de la pestaña en `app/icon.svg`).
 - Portada pública nueva: explica qué es Nexor y trae un plano interactivo de la bodega donde el visitante recibe un camión, despacha por FEFO o retira caducados y ve al AMR y a los AGV moverse, con la ocupación por zona y el registro de movimientos (datos de ejemplo).
