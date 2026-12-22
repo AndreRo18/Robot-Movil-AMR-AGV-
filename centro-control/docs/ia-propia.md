@@ -77,6 +77,18 @@ No se instala nada pesado en tu computador: los pesos del modelo viven en la nub
   ```
 - Responde más lento que con GPU, pero sirve para demos y para correr la evaluación.
 
+### Opción B2 · Modal sin GPU (CPU, llama.cpp)
+- Para usar Modal sin GPU: Qwen3-4B en procesador con `llama-server`. Es más lento: la primera respuesta tras encenderse tarda de 30 a 60 s; las siguientes son más rápidas porque reutilizan lo ya leído.
+- Usa el mismo secreto `ia-propia` de Modal. Desde Colab o una terminal:
+  ```bash
+  pip install modal
+  modal token new
+  modal deploy ia-servidor/modal_qwen3_cpu.py
+  ```
+- En Vercel: `IA_PROPIA_URL=https://<usuario>--nexor-ia-cpu-servir.modal.run/v1`, `IA_PROPIA_MODELO=qwen3-4b`, `IA_PROPIA_CLAVE=<la del secreto>`, `IA_PROPIA_TIEMPO=55000`.
+- Para responder más rápido: `NUCLEOS=16 modal deploy …`, o un modelo más pequeño con `MODELO_HF=Qwen/Qwen3-1.7B-GGUF:Q8_0`.
+- Antes de usar el chat, abre `https://<usuario>--nexor-ia-cpu-servir.modal.run/health` para encender el servidor.
+
 ### Opción B · Producción: Modal con GPU L4 (vLLM)
 - Pagas por segundo de uso y se apaga sola cuando nadie pregunta. Modal da 30 USD de cómputo gratis al mes, suficiente para un uso ligero.
 - Desde cualquier PC con Python:
