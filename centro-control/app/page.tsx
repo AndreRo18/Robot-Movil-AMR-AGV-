@@ -219,6 +219,17 @@ export default async function Portada() {
             </dl>
           </div>
         </section>
+
+        <section className="portada-cierre" aria-labelledby="cierre-encabezado">
+          <h2 id="cierre-encabezado">Registra tu bodega y empieza hoy.</h2>
+          <p>
+            Creas la cuenta, registras la bodega con sus zonas estándar e invitas a tu equipo por correo. Si tu bodega ya usa Nexor, ingresa con el correo al que te invitaron.
+          </p>
+          <div className="portada-acciones">
+            <a className="portada-boton" data-tamano="grande" href={REGISTRAR}>Registrar mi bodega</a>
+            <a className="portada-boton" data-variante="borde-claro" data-tamano="grande" href={INGRESAR}>Ingresar</a>
+          </div>
+        </section>
       </main>
 
       <footer className="portada-pie">
