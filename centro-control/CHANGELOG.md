@@ -2,6 +2,12 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.12.0 · 2026-12-22 · Portada para bodegas y almacenes
+- Nuevo lema de la portada con la palabra que rota: «El cerebro de tu bodega de frío / almacén / centro de distribución / bodega de secos».
+- Texto de presentación más directo y cuatro tarjetas bajo el lema: Sabe qué hay, Saca primero lo que vence, Mueve a los robots y Te responde en español.
+- La descripción del sitio habla de bodegas y almacenes, no solo de cadena de frío.
+- Respeta «reducir movimiento»: sin animación se ve la primera palabra fija. Sin cambios en la API ni en la base de datos.
+
 ## 1.11.3 · 2026-12-22 · Más tiempo para la IA en CPU
 - La ruta del asistente admite hasta 300 s (antes 60) e `IA_PROPIA_TIEMPO` se limita a 280 s.
 - El chat avisa a los 8 segundos que la primera respuesta puede tardar si el servidor de IA estaba apagado.

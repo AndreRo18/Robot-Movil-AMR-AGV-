@@ -8,6 +8,16 @@ import { auth0 } from "@/lib/auth0";
 const INGRESAR = "/auth/login?returnTo=/tablero";
 const REGISTRAR = "/auth/login?returnTo=/tablero&screen_hint=signup";
 
+// Palabras que rotan en el lema de la portada.
+const LUGARES = ["bodega de frío", "almacén", "centro de distribución", "bodega de secos"];
+
+const PILARES = [
+  { color: "var(--congelado)", titulo: "Sabe qué hay", texto: "Cada estiba con su lote, su cliente y su posición, al instante." },
+  { color: "var(--fefo)", titulo: "Saca primero lo que vence", texto: "FEFO automático y los caducados fuera del despacho." },
+  { color: "#F2B705", titulo: "Mueve a los robots", texto: "Brazo, AMR y AGV reciben las órdenes de Nexor." },
+  { color: "var(--refrigerado)", titulo: "Te responde en español", texto: "Pregúntale a la IA y confirma la orden con un toque." },
+];
+
 const CAPACIDADES = [
   {
     color: "var(--congelado)",
@@ -75,16 +85,31 @@ export default async function Portada() {
       <main>
         <section className="portada-inicio">
           <h1>Del empaque al muelle, cada estiba bajo control.</h1>
+          <p className="portada-lema">
+            El cerebro de tu{" "}
+            <span className="portada-rotador" aria-hidden>
+              {LUGARES.map((l) => <span key={l}>{l}</span>)}
+            </span>
+            <span className="sr-only">bodega o almacén</span>
+          </p>
           <div className="portada-inicio-texto">
             <p>
-              Nexor es el centro de control de bodegas de cadena de frío. Une el inventario por lote y ubicación, el despacho por FEFO, las alertas de vencimiento y los robots
-              (brazo clasificador, AMR y AGV) en una sola pantalla, para cada bodega y para cada cliente que guarda mercancía en ella.
+              Nexor ve cada estiba, decide qué sale primero y pone a trabajar a tus robots. Inventario por lote y ubicación, despacho por FEFO, alertas antes de que algo venza
+              y el brazo clasificador, los AMR y los AGV en una sola pantalla, para cada bodega y para cada cliente que guarda mercancía en ella.
             </p>
             <div className="portada-acciones">
               <a className="portada-boton" data-tamano="grande" href={REGISTRAR}>Registrar mi bodega</a>
               <a className="portada-boton" data-variante="borde" data-tamano="grande" href="#plano">Ver la demostración</a>
             </div>
           </div>
+          <ul className="portada-pilares" aria-label="Lo que hace Nexor por tu operación">
+            {PILARES.map((p) => (
+              <li key={p.titulo} style={{ ["--marca" as string]: p.color }}>
+                <strong>{p.titulo}</strong>
+                <span>{p.texto}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section id="plano" className="portada-plano" aria-labelledby="plano-encabezado">

@@ -71,6 +71,42 @@
 }
 .portada-inicio-texto p { font-size: var(--t-l); line-height: 1.55; color: var(--nx-acero); max-width: 58ch; }
 
+/* Lema con la palabra que rota: bodega de frío, almacén, centro de distribución… */
+.portada-lema {
+  margin-top: clamp(28px, 4vw, 44px); font-size: clamp(1.5rem, 3vw, 2.4rem); line-height: 1.15;
+  font-weight: 800; color: var(--nx-pizarra); letter-spacing: -0.02em;
+}
+.portada-lema + .portada-inicio-texto { margin-top: var(--e5); }
+.portada-rotador { display: inline-grid; vertical-align: bottom; }
+.portada-rotador span {
+  grid-area: 1 / 1; justify-self: start; white-space: nowrap; opacity: 0; transform: translateY(0.4em);
+  background: linear-gradient(transparent 62%, color-mix(in srgb, var(--nx-senal) 70%, transparent) 62%);
+  animation: portada-rotar 10s infinite;
+}
+.portada-rotador span:nth-child(2) { animation-delay: 2.5s; }
+.portada-rotador span:nth-child(3) { animation-delay: 5s; }
+.portada-rotador span:nth-child(4) { animation-delay: 7.5s; }
+@keyframes portada-rotar {
+  0% { opacity: 0; transform: translateY(0.4em); }
+  4%, 22% { opacity: 1; transform: none; }
+  26%, 100% { opacity: 0; transform: translateY(-0.4em); }
+}
+
+/* Cuatro pilares bajo el lema */
+.portada-pilares {
+  list-style: none; margin: clamp(32px, 4vw, 52px) 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e3);
+}
+.portada-pilares li {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 20px;
+  background: #fff; border: 2px solid var(--nx-pizarra); border-top: 8px solid var(--marca);
+  border-radius: 6px; box-shadow: 4px 4px 0 var(--nx-pizarra);
+  transition: transform var(--rapido), box-shadow var(--rapido);
+}
+.portada-pilares li:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--nx-pizarra); }
+.portada-pilares strong { font-size: var(--t-l); font-weight: 800; line-height: 1.15; }
+.portada-pilares span { font-size: var(--t-m); line-height: 1.45; color: var(--nx-acero); }
+
 /* Cabeza de cada sección */
 .portada-seccion-cabeza { max-width: 62ch; margin-bottom: var(--e6); }
 .portada-seccion-cabeza h2 { font-size: clamp(1.7rem, 3.4vw, 2.7rem); font-weight: 800; line-height: 1.02; }
@@ -180,6 +216,7 @@
   .plano-ordenes button { flex: 1 1 180px; }
   .portada-recorrido ol { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--e6); }
   .portada-recorrido ol::before { display: none; }
+  .portada-pilares { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .portada-barra { gap: var(--e3); flex-wrap: wrap; }
@@ -190,8 +227,12 @@
   .plano-lienzo svg { min-width: 760px; }
   .portada-inicio-texto { grid-template-columns: 1fr; }
   .portada-recorrido ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portada-pilares { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .plano-robot, .plano-ocupacion span, .plano-pos rect { transition: none !important; }
   .plano-saliendo { animation: none; }
+  .portada-rotador span { animation: none; }
+  .portada-rotador span:first-child { opacity: 1; transform: none; }
+  .portada-pilares li { transition: none; }
 }
