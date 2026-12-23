@@ -1,5 +1,6 @@
 import "server-only";
 import { consulta } from "../db";
+import { ErrorApi } from "../errores";
 
 // Camiones de recepción programados de cada bodega (tabla `camiones`, migración 006).
 // El simulador guarda aquí la programación; el asistente la consulta.
@@ -61,6 +62,25 @@ export async function guardarCamiones(empresa: number, lista: CamionEntrada[], a
     [empresa, JSON.stringify(lista), actor],
   );
   return lista.length;
+}
+
+/**
+ * Revisa que los productos que traen los camiones existan y estén activos en la bodega.
+ * Así un camión no puede anunciar mercancía de otra bodega ni un SKU inventado.
+ */
+export async function exigirProductosDeBodega(empresa: number, skus: string[]) {
+  const unicos = [...new Set(skus)];
+  if (!unicos.length) return;
+  const filas = await consulta<{ sku: string }>(
+    `SELECT sku FROM productos WHERE empresa_id = $1 AND activo AND sku = ANY($2::text[])`,
+    [empresa, unicos],
+  );
+  const hay = new Set(filas.map((f) => f.sku));
+  const faltan = unicos.filter((s) => !hay.has(s));
+  if (faltan.length)
+    throw new ErrorApi(422, "PRODUCTO_INVALIDO", `Estos productos no están activos en esta bodega: ${faltan.join(", ")}`, [
+      { campo: "productos", mensaje: "Elige productos del catálogo de esta bodega" },
+    ]);
 }
 
 /** Quita un camión de la programación. Devuelve si existía. */

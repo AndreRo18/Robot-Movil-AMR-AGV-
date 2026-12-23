@@ -239,8 +239,25 @@ const camionProgramado = z
     proveedor: z.string().trim().max(120).default(""),
     fase: z.enum(FASES_CAMION).default("PROGRAMADO"),
     mezcla: z.object({ CG: z.number().int().min(0).max(99), RF: z.number().int().min(0).max(99), SC: z.number().int().min(0).max(99) }),
+    productos: z
+      .array(
+        z.object({
+          sku: z.string().trim().min(1, "Elige el producto").max(40),
+          producto: z.string().trim().max(160).default(""),
+          estibas: z.number().int("Estibas enteras").min(1, "Al menos 1 estiba").max(99),
+          unidades: z.number().int().min(1).max(10000).optional(),
+          lote: z.string().trim().max(40).optional(),
+          vence: fecha.optional(),
+        }),
+      )
+      .max(60, "Máximo 60 productos por camión")
+      .optional(),
   })
-  .passthrough();
+  .passthrough()
+  .refine((c) => !c.productos?.length || c.productos.reduce((s, l) => s + l.estibas, 0) === c.mezcla.CG + c.mezcla.RF + c.mezcla.SC, {
+    message: "Las estibas por zona no coinciden con los productos",
+    path: ["mezcla"],
+  });
 
 export const camionesGuardar = z.object({
   camiones: z.array(camionProgramado).max(200),

@@ -1,5 +1,5 @@
 import { leerJson, ok, parametros, ruta } from "@/lib/api";
-import { guardarCamiones, listarCamiones } from "@/lib/repos/camiones";
+import { exigirProductosDeBodega, guardarCamiones, listarCamiones } from "@/lib/repos/camiones";
 import { exigirPermiso } from "@/lib/sesion";
 import { camionesGuardar } from "@/lib/validacion";
 
@@ -18,10 +18,14 @@ export const GET = ruta(async (req) => {
   return ok(filas, { meta: { total: filas.length } });
 });
 
-/** Crea o actualiza camiones programados: { camiones: [...] } (el detalle completo va en datos). */
+/**
+ * Crea o actualiza camiones programados: { camiones: [...] } (el detalle completo va en datos).
+ * Cada camión puede traer `productos` (sku, estibas, unidades, lote, vence); deben ser de esta bodega.
+ */
 export const PUT = ruta(async (req) => {
   const actor = await exigirPermiso(req, "movimientos:registrar");
   const { camiones } = camionesGuardar.parse(await leerJson(req));
+  await exigirProductosDeBodega(actor.empresa.id, camiones.flatMap((c) => (c.productos ?? []).map((l) => l.sku)));
   const quien = actor.tipo === "USUARIO" ? actor.email : actor.dispositivo;
   const guardados = await guardarCamiones(
     actor.empresa.id,
