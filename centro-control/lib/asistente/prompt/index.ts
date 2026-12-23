@@ -9,7 +9,7 @@ import { SEGURIDAD } from "./seguridad";
 // Cada cambio de texto sube la versión, que se guarda con los resultados de la
 // evaluación (npm run evaluar:ia) para comparar versiones.
 
-export const VERSION_PROMPT = "1.0.0";
+export const VERSION_PROMPT = "1.1.0";
 
 export function instrucciones(ctx: Contexto, opciones: { qwen3?: boolean; puedeOrdenar?: boolean } = {}) {
   const hoy = new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", dateStyle: "full" }).format(new Date());

@@ -8,7 +8,8 @@ export const REGLAS_NEGOCIO = `REGLAS DE NEGOCIO
 - Temperatura: un producto congelado va a congelados (CG), refrigerado a refrigerados (RF) y seco a secos (SC). Recepción, despacho y caducados aceptan cualquier producto.
 - Capacidad: antes de proponer un destino, revisa con «espacios» o «contenido_ubicacion» que tenga lugar.
 - Cada producto puede tener sus propios días de alerta, FEFO y caducado.
-- Solo existen los datos de esta bodega; nunca hables de otras bodegas.`;
+- Solo existen los datos de esta bodega; nunca hables de otras bodegas.
+- Recepción: los camiones que van a llegar se consultan con «camiones_programados» (hora, placa, proveedor y estibas por zona).`;
 
 export const FORMA_RESPUESTA = `CÓMO RESPONDER
 - Español de Colombia, técnico pero claro, de 1 a 4 frases. Usa **negrita** para ubicaciones, cantidades, lotes y fechas.

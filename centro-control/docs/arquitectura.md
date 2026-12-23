@@ -68,6 +68,7 @@ centro-control/
 ├── db/
 │   ├── migrations/                001 esquema · 002 zona de caducados · 003 multiempresa y vencimientos ·
 │   │                              004 vencimiento por producto · 005 clientes de la bodega
+│   │                              006 camiones de recepción programados
 │   ├── seed/demo.sql              Dos bodegas de demostración con clientes
 │   └── pruebas/reglas_negocio.sql Pruebas de las reglas en la base (no dejan cambios)
 ├── pruebas/api/                   Pruebas de la API con dobles de Neon, Auth0, IA, jose y correo
