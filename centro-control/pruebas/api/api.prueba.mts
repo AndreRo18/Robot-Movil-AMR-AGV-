@@ -326,6 +326,27 @@ const c1 = r.json.data.find((c: any) => c.id === "CAM-PRUEBA-1");
 espera("camiones: se listan con su detalle y se actualizan", r.json.data.length === 2 && c1.hora === "23:59" && c1.estibas === 33 && c1.proveedor === "Granja El Roble" && c1.datos.placa === "TRK-315" && r.json.data[0].id === "CAM-PRUEBA-2", r.json.data);
 r = await llamar(camionesRuta.PUT, "PUT", "/camiones", { cuerpo: { camiones: [camion("x", "25:00")] } });
 espera("camiones: datos inválidos → error de validación", r.estado >= 400 && r.estado < 500 && r.json.error?.codigo === "VALIDACION", r.json);
+// Camión con los productos que trae (Operación › Programar camiones)
+const conProductos = camion("CAM-PRUEBA-3", "22:30", {
+  placa: "ABC123", proveedor: "Granja El Roble", mezcla: { CG: 4, RF: 2, SC: 0 },
+  productos: [
+    { sku: "CG-ALA", producto: "Alas de pollo congeladas", estibas: 4, unidades: 10, lote: "L-ROBLE-01" },
+    { sku: "RF-PEC", producto: "Pechuga fresca", estibas: 2, vence: hoyBog },
+  ],
+});
+r = await llamar(camionesRuta.PUT, "PUT", "/camiones", { cuerpo: { camiones: [conProductos] } });
+espera("camiones: se programan con sus productos", r.estado === 200 && r.json.data.guardados === 1, r.json);
+r = await llamar(camionesRuta.GET, "GET", `/camiones?desde=${hoyBog}&hasta=${hoyBog}`);
+const c3 = r.json.data.find((c: any) => c.id === "CAM-PRUEBA-3");
+espera("camiones: guardan los productos, lote y unidades", c3?.estibas === 6 && c3.datos.productos.length === 2 && c3.datos.productos[0].lote === "L-ROBLE-01" && c3.datos.productos[0].unidades === 10 && c3.placa === "ABC123", c3);
+r = await llamar(camionesRuta.PUT, "PUT", "/camiones", { cuerpo: { camiones: [{ ...conProductos, mezcla: { CG: 5, RF: 2, SC: 0 } }] } });
+espera("camiones: estibas por zona distintas a los productos → validación", r.estado === 422 && r.json.error?.codigo === "VALIDACION", r.json);
+r = await llamar(camionesRuta.PUT, "PUT", "/camiones", { cuerpo: { camiones: [{ ...conProductos, mezcla: { CG: 0, RF: 0, SC: 0 }, productos: [{ sku: "RF-PEC", estibas: 0 }] }] } });
+espera("camiones: producto con 0 estibas → validación", r.estado === 422 && r.json.error?.codigo === "VALIDACION", r.json);
+r = await llamar(camionesRuta.PUT, "PUT", "/camiones", { cuerpo: { camiones: [{ ...conProductos, mezcla: { CG: 0, RF: 3, SC: 0 }, productos: [{ sku: "RF-LEC-1L", estibas: 3 }] }] } });
+espera("camiones: producto de otra bodega → 422", r.estado === 422 && r.json.error?.codigo === "PRODUCTO_INVALIDO", r.json);
+r = await llamar(camionRuta.DELETE, "DELETE", "/camiones/CAM-PRUEBA-3", { params: { id: "CAM-PRUEBA-3" } });
+espera("camiones: quitar el camión con productos", r.estado === 200, r.json);
 como("auth0|jefe", "jefe@plataforma.co", "Jefe Plataforma", true, lacteos);
 r = await llamar(camionesRuta.GET, "GET", "/camiones");
 espera("camiones: otra bodega no los ve", r.estado === 200 && !r.json.data.some((c: any) => c.id.startsWith("CAM-PRUEBA")), r.json.data);

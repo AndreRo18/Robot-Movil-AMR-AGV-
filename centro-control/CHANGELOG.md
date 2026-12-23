@@ -2,6 +2,14 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.15.0 · 2026-12-23 · Programar camiones
+- Pantalla nueva **Operación › Programar camiones** (`/camiones`): fecha, hora, placa, proveedor y los productos que trae cada camión, con estibas, unidades por estiba, lote y vencimiento (los tres últimos opcionales).
+- Muestra el total frente a las 33 estibas del furgón, las estibas por zona y la descarga y el cierre estimados. Lista los próximos camiones y los de los últimos 7 días; los que aún no llegan se pueden quitar.
+- Al recibir el camión en la Simulación 3D, el aviso de estibas se arma con esos productos, lotes y vencimientos (sin productos, sigue repartiendo por zona).
+- La API valida que los productos sean de la bodega (`422 PRODUCTO_INVALIDO`) y que sus estibas coincidan con la mezcla por zona.
+- El asistente dice qué productos trae cada camión y enlaza a la pantalla nueva.
+- 6 pruebas nuevas de la API (130 en total). Sin cambios en la base de datos.
+
 ## 1.14.0 · 2026-12-23 · La IA arma el plan de optimización de la bodega
 - Nueva herramienta de la IA `plan_optimizacion`: lista ordenada y ejecutable de traslados para optimizar por espacio y tipo de producto (caducados a CAD, FEFO al nivel 1, estibas de más de 1.000 kg al nivel 1, lotes repartidos en un solo rack), con ocupación por zona, qué reponer y qué está en sobrestock.
 - Cuando la pregunta pide optimizar, reorganizar o un plan de ubicación, la IA queda obligada a usar esa herramienta en su primer paso.

@@ -751,7 +751,7 @@ function nombresZonas(ctx: Contexto, codigos: string[]) {
   return codigos.map((c) => ctx.zonas.find((z) => z.codigo === c)?.nombre ?? c).join(" y ");
 }
 
-/** Camiones de recepción programados (los que se programan en Simulación 3D › Recepción). */
+/** Camiones de recepción programados (Operación › Programar camiones o Simulación 3D). */
 async function camionesProgramados(ctx: Contexto, i: Interpretacion): Promise<Respuesta> {
   const hoy = fechaBogota();
   const manana = sumarDiasISO(hoy, 1);
@@ -760,11 +760,11 @@ async function camionesProgramados(ctx: Contexto, i: Interpretacion): Promise<Re
   const hasta = unDia ?? sumarDiasISO(hoy, 7);
   const lista = await listarCamiones(ctx.empresa.id, desde, hasta);
   const cuando = unDia === hoy ? "para hoy" : unDia === manana ? "para mañana" : unDia ? `para el ${fecha(unDia)}` : "en los próximos 7 días";
-  const enlace = { texto: "Ver recepción de camiones", href: "/simulacion" };
+  const enlace = { texto: "Ver camiones programados", href: "/camiones" };
   if (!lista.length) {
     return {
       intencion: "CAMIONES",
-      texto: `No hay camiones de recepción programados ${cuando}. Se programan en **Simulación 3D › Recepción de camiones**.`,
+      texto: `No hay camiones de recepción programados ${cuando}. Se programan en **Operación › Programar camiones**.`,
       enlace,
       sugerencias: ["¿Hay espacios libres?", "¿Cómo está la bodega?"],
     };
@@ -773,16 +773,19 @@ async function camionesProgramados(ctx: Contexto, i: Interpretacion): Promise<Re
   const proximo = lista.find((c) => c.fase === "PROGRAMADO" && (c.fecha > hoy || (c.fecha === hoy && c.hora >= ahora))) ?? lista.find((c) => c.fase === "PROGRAMADO");
   const mezcla = (m: Record<string, number>) => (["CG", "RF", "SC"] as const).filter((z) => m?.[z]).map((z) => `${z} ${m[z]}`).join(", ");
   const nombreFase = (f: string) => NOMBRE_FASE[f as FaseCamion] ?? f;
+  const productosDe = (c: { datos: Record<string, unknown> }) =>
+    ((c.datos?.productos as { sku: string; producto?: string; estibas: number }[] | undefined) ?? [])
+      .map((l) => `${l.producto || l.sku} (${l.estibas})`).join(", ");
   const detalleProximo = proximo
-    ? ` El próximo llega ${proximo.fecha === hoy ? "hoy" : proximo.fecha === manana ? "mañana" : `el ${fecha(proximo.fecha)}`} a las **${proximo.hora}**: placa **${proximo.placa || "sin placa"}**${proximo.proveedor ? `, de ${proximo.proveedor}` : ""}, con **${plural(proximo.estibas, "estiba", "estibas")}** (${mezcla(proximo.mezcla)}).`
+    ? ` El próximo llega ${proximo.fecha === hoy ? "hoy" : proximo.fecha === manana ? "mañana" : `el ${fecha(proximo.fecha)}`} a las **${proximo.hora}**: placa **${proximo.placa || "sin placa"}**${proximo.proveedor ? `, de ${proximo.proveedor}` : ""}, con **${plural(proximo.estibas, "estiba", "estibas")}** (${mezcla(proximo.mezcla)})${productosDe(proximo) ? `: ${productosDe(proximo)}` : ""}.`
     : "";
   return {
     intencion: "CAMIONES",
     texto: `Hay ${plural(lista.length, "camión de recepción programado", "camiones de recepción programados")} ${cuando}.${detalleProximo}`,
     tabla: tabla(
-      ["Fecha", "Hora", "Camión", "Placa", "Proveedor", "Estibas", "Estado"],
-      lista.map((c) => [fecha(c.fecha), c.hora, c.id, c.placa || "—", c.proveedor || "—", `${c.estibas} (${mezcla(c.mezcla) || "—"})`, nombreFase(c.fase)]),
-      [5],
+      ["Fecha", "Hora", "Camión", "Placa", "Proveedor", "Productos", "Estibas", "Estado"],
+      lista.map((c) => [fecha(c.fecha), c.hora, c.id, c.placa || "—", c.proveedor || "—", productosDe(c) || "—", `${c.estibas} (${mezcla(c.mezcla) || "—"})`, nombreFase(c.fase)]),
+      [6],
     ),
     enlace,
     sugerencias: ["¿Hay espacios libres en congelados?", "¿Cómo está la bodega?"],

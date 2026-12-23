@@ -106,7 +106,7 @@ export function herramientasConsulta(ctx: Contexto, consultas: Respuesta[]) {
     }),
     camiones_programados: tool({
       description:
-        "Camiones de recepción programados para llegar a la bodega (hora, placa, proveedor, estibas por zona y estado). " +
+        "Camiones de recepción programados para llegar a la bodega (hora, placa, proveedor, productos que traen, estibas por zona y estado). " +
         "Sin fecha muestra los de hoy y los próximos 7 días.",
       inputSchema: z.object({
         cuando: z.enum(["hoy", "manana", "proximos"]).optional().describe("hoy, mañana o los próximos 7 días"),
