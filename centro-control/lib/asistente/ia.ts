@@ -21,9 +21,18 @@ import type { Respuesta } from "./tipos";
 const MAX_PASOS = 6;
 
 /** Intención detectada por las reglas → herramienta que la IA debe usar en su primer paso. */
-const HERRAMIENTA_OBLIGADA: Partial<Record<string, "plan_optimizacion">> = {
+const HERRAMIENTA_OBLIGADA: Partial<Record<string, string>> = {
   OPTIMIZAR: "plan_optimizacion",
+  CAMIONES: "camiones_programados",
+  CADUCADOS: "caducados",
+  FEFO: "fefo",
+  STOCK_BAJO: "stock_bajo",
+  ALERTAS: "alertas",
+  RESUMEN: "resumen_bodega",
 };
+
+/** Intenciones que no necesitan datos: la IA puede responderlas sin consultar. */
+const SIN_DATOS = new Set(["AYUDA", "NO_ENTENDIDO", "PRODUCTO_DESCONOCIDO"]);
 
 export type Turno = { rol: "persona" | "asistente"; texto: string };
 
@@ -46,10 +55,11 @@ export async function responderConIA(
   const puedeOrdenar = opciones.puedeOrdenar ?? false;
   // Preguntas que solo una herramienta puede responder bien: en el primer paso se
   // obliga al modelo a llamarla (los modelos pequeños a veces responden sin consultar).
-  const obligada = HERRAMIENTA_OBLIGADA[interpretar(pregunta, ctx).intencion];
+  const intencion = interpretar(pregunta, ctx).intencion;
+  const obligada = HERRAMIENTA_OBLIGADA[intencion];
 
   try {
-    const { text } = await generateText({
+    const { text, steps } = await generateText({
       model: m.modelo,
       instructions: instrucciones(ctx, { qwen3: m.qwen3, puedeOrdenar }),
       messages: [
@@ -62,7 +72,7 @@ export async function responderConIA(
       tools: herramientas(ctx, consultas, puedeOrdenar),
       stopWhen: isStepCount(MAX_PASOS),
       prepareStep: ({ stepNumber }) =>
-        obligada && stepNumber === 0 ? { toolChoice: { type: "tool" as const, toolName: obligada } } : {},
+        obligada && stepNumber === 0 ? { toolChoice: { type: "tool" as const, toolName: obligada as "plan_optimizacion" } } : {},
       maxOutputTokens: 700,
       temperature: m.proveedor === "propia" ? 0.2 : undefined,
       timeout: m.tiempoMs,
@@ -70,6 +80,14 @@ export async function responderConIA(
     });
 
     // La propuesta (si hay) manda; si no, la tabla sale de la última consulta con datos
+    // Red de seguridad: si la pregunta pedía datos y la IA respondió sin consultar
+    // ninguna herramienta, su texto no sale de la base de datos. Responden las reglas.
+    const usoHerramientas = consultas.length > 0 || (steps ?? []).some((p) => p.toolCalls?.length || p.toolResults?.length);
+    if (!usoHerramientas && !SIN_DATOS.has(intencion)) {
+      console.warn(`[asistente] la IA (${m.nombre}) respondió «${intencion}» sin consultar herramientas; se usan las reglas`);
+      return { ...(await responder(pregunta, empresa)), modo: "reglas" };
+    }
+
     const propuesta = [...consultas].reverse().find((c) => c.propuesta);
     const ultima = propuesta ?? [...consultas].reverse().find((c) => c.tabla) ?? consultas.at(-1);
     const texto = limpiarTexto(text);
