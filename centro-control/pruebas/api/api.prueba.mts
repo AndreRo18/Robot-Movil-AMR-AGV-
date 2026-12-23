@@ -236,6 +236,15 @@ espera("asistente IA: SKU ajenos o inventados no consultan nada", r.json.data.mo
 gIA.__ia = { herramienta: "contenido_ubicacion", entrada: { codigo: "ZZ-99" }, texto: "Esa ubicación no existe." };
 r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "¿qué hay en ZZ-99?" } });
 espera("asistente IA: ubicación inexistente", r.json.data.modo === "ia" && r.json.data.texto === "Esa ubicación no existe.", r.json);
+gIA.__ia = { herramienta: "plan_optimizacion", entrada: {}, texto: "El plan tiene varios traslados; ¿preparo el primero?" };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "Necesito un plan con los productos actuales para optimizar la bodega por espacio y por tipo de producto" } });
+espera("IA: plan de optimización con la tabla de traslados", r.json.data.modo === "ia" && r.json.data.intencion === "OPTIMIZAR" && r.json.data.tabla?.filas.length > 0, r.json.data);
+const pasoPlan = (gIA.__iaLlamadas!.at(-1)! as any).prepareStep;
+espera("IA: en el primer paso se obliga a usar plan_optimizacion", pasoPlan?.({ stepNumber: 0 })?.toolChoice?.toolName === "plan_optimizacion" && !pasoPlan?.({ stepNumber: 1 })?.toolChoice, "");
+espera("IA: el prompt enseña a explicar el plan", /OPTIMIZAR LA BODEGA/.test(gIA.__iaLlamadas!.at(-1)!.instructions), "");
+gIA.__ia = { texto: "Hola." };
+await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
+espera("IA: sin pregunta de plan no se obliga ninguna herramienta", !(gIA.__iaLlamadas!.at(-1)! as any).prepareStep?.({ stepNumber: 0 })?.toolChoice, "");
 
 // Órdenes propuestas por la IA: se validan y quedan listas, pero no se registran solas
 r = await llamar(existenciasRuta.GET, "GET", "/existencias?sku=CG-ALA");
@@ -372,6 +381,8 @@ r = await preguntar("¿cómo está la bodega?");
 espera("asistente: resumen", r.json.data.intencion === "RESUMEN" && r.json.data.tabla.filas.length === 6, r.json);
 r = await preguntar("¿qué hay que despachar primero?");
 espera("asistente: FEFO", r.json.data.intencion === "FEFO", r.json);
+r = await preguntar("Necesito que me hagas un plan con los productos actuales que tengo en la bodega para optimizar por espacio y por tipo de producto");
+espera("asistente: plan de optimización (respaldo por reglas)", r.json.data.intencion === "OPTIMIZAR" && /posiciones/.test(r.json.data.texto), r.json.data);
 r = await preguntar("alertas");
 espera("asistente: alertas", r.json.data.intencion === "ALERTAS", r.json);
 r = await preguntar("xyz abc");

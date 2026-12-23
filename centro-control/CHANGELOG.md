@@ -2,6 +2,19 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.14.0 · 2026-12-23 · La IA arma el plan de optimización de la bodega
+- Nueva herramienta de la IA `plan_optimizacion`: lista ordenada y ejecutable de traslados para optimizar por espacio y tipo de producto (caducados a CAD, FEFO al nivel 1, estibas de más de 1.000 kg al nivel 1, lotes repartidos en un solo rack), con ocupación por zona, qué reponer y qué está en sobrestock.
+- Cuando la pregunta pide optimizar, reorganizar o un plan de ubicación, la IA queda obligada a usar esa herramienta en su primer paso.
+- Prompt 1.2.0 con la sección «Optimizar la bodega» y un ejemplo; el asistente por reglas también responde esa pregunta.
+- Pruebas: `npm run prueba:plan` y 3 preguntas nuevas en la evaluación. Sin cambios en la base de datos.
+
+## 1.13.0 · 2026-12-22 · Camiones programados en la base de datos
+- **Migración 006:** tabla `camiones` con la programación de recepción de cada bodega. Antes vivía solo en el navegador de quien programaba, así que ni el equipo ni el asistente la veían.
+- API `GET/PUT /api/v1/camiones` y `DELETE /api/v1/camiones/{id}`.
+- La Simulación 3D carga los camiones del servidor, sube los que solo estaban en el navegador (no se pierde lo ya programado) y guarda cada cambio. Si no hay conexión, sigue con la copia local y lo avisa.
+- Asistente: intención `CAMIONES` («¿hay camiones programados hoy?», «qué camiones llegan mañana») y herramienta de IA `camiones_programados`. Prompt maestro v1.1.0.
+- 9 pruebas nuevas de la API (119 en total).
+
 ## 1.12.0 · 2026-12-22 · Portada para bodegas y almacenes
 - Nuevo lema de la portada con la palabra que rota: «El cerebro de tu bodega de frío / almacén / centro de distribución / bodega de secos».
 - Texto de presentación más directo y cuatro tarjetas bajo el lema: Sabe qué hay, Saca primero lo que vence, Mueve a los robots y Te responde en español.
@@ -10,13 +23,6 @@ Cambios del Centro de Control por versión. Las fechas son las del despliegue en
 - «Para quién es» reemplaza a «Para bodegas que no pueden romper la cadena de frío»: ocho sectores (avícola, lácteos y bebidas, farmacéutico, retail y comercio electrónico, operadores logísticos, manufactura, consumo masivo, agroindustria) y los roles del equipo que usan Nexor.
 - El pie de página dice «Centro de control para bodegas y almacenes».
 - Respeta «reducir movimiento»: sin animación se ve la primera palabra fija. Sin cambios en la API ni en la base de datos.
-
-## 1.12.0 · 2026-12-22 · Camiones programados en la base de datos
-- **Migración 006:** tabla `camiones` con la programación de recepción de cada bodega. Antes vivía solo en el navegador de quien programaba, así que ni el equipo ni el asistente la veían.
-- API `GET/PUT /api/v1/camiones` y `DELETE /api/v1/camiones/{id}`.
-- La Simulación 3D carga los camiones del servidor, sube los que solo estaban en el navegador (no se pierde lo ya programado) y guarda cada cambio. Si no hay conexión, sigue con la copia local y lo avisa.
-- Asistente: intención `CAMIONES` («¿hay camiones programados hoy?», «qué camiones llegan mañana») y herramienta de IA `camiones_programados`. Prompt maestro v1.1.0.
-- 9 pruebas nuevas de la API (119 en total).
 
 ## 1.11.3 · 2026-12-22 · Más tiempo para la IA en CPU
 - La ruta del asistente admite hasta 300 s (antes 60) e `IA_PROPIA_TIEMPO` se limita a 280 s.

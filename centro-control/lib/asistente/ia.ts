@@ -1,6 +1,7 @@
 import "server-only";
 import { generateText, isStepCount } from "ai";
 import { contexto, responder, type Empresa } from "./responder";
+import { interpretar } from "./interpretar";
 import { herramientas } from "./herramientas";
 import { elegirModelo, limpiarTexto } from "./modelo";
 import { instrucciones } from "./prompt";
@@ -18,6 +19,11 @@ import type { Respuesta } from "./tipos";
 // asistente por reglas, para que el chat nunca quede sin respuesta.
 
 const MAX_PASOS = 6;
+
+/** Intención detectada por las reglas → herramienta que la IA debe usar en su primer paso. */
+const HERRAMIENTA_OBLIGADA: Partial<Record<string, "plan_optimizacion">> = {
+  OPTIMIZAR: "plan_optimizacion",
+};
 
 export type Turno = { rol: "persona" | "asistente"; texto: string };
 
@@ -38,6 +44,9 @@ export async function responderConIA(
   const consultas: Respuesta[] = [];
   const m = elegirModelo();
   const puedeOrdenar = opciones.puedeOrdenar ?? false;
+  // Preguntas que solo una herramienta puede responder bien: en el primer paso se
+  // obliga al modelo a llamarla (los modelos pequeños a veces responden sin consultar).
+  const obligada = HERRAMIENTA_OBLIGADA[interpretar(pregunta, ctx).intencion];
 
   try {
     const { text } = await generateText({
@@ -52,6 +61,8 @@ export async function responderConIA(
       ],
       tools: herramientas(ctx, consultas, puedeOrdenar),
       stopWhen: isStepCount(MAX_PASOS),
+      prepareStep: ({ stepNumber }) =>
+        obligada && stepNumber === 0 ? { toolChoice: { type: "tool" as const, toolName: obligada } } : {},
       maxOutputTokens: 700,
       temperature: m.proveedor === "propia" ? 0.2 : undefined,
       timeout: m.tiempoMs,

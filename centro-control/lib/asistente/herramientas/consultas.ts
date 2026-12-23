@@ -155,6 +155,14 @@ export function herramientasConsulta(ctx: Contexto, consultas: Respuesta[]) {
         return paraModelo(r);
       },
     }),
+    plan_optimizacion: tool({
+      description:
+        "Plan para optimizar la bodega por espacio y por tipo de producto: lista ordenada de traslados (caducados a CAD, FEFO al nivel 1, " +
+        "estibas pesadas al nivel 1, juntar lotes repartidos), ocupación por zona, qué reponer y qué está en sobrestock. " +
+        "Úsala cuando pidan optimizar, reorganizar, acomodar u ordenar la bodega, o un plan de ubicación.",
+      inputSchema: z.object({ zonas: zonas.optional().describe("Solo los traslados que salen de estas zonas") }),
+      execute: ({ zonas: zs }) => consultar("OPTIMIZAR", { zonas: zs })(),
+    }),
     resumen_bodega: tool({
       description: "Resumen general: unidades, ocupación de racks, FEFO, caducados pendientes, alertas y movimientos de hoy.",
       inputSchema: z.object({}),
