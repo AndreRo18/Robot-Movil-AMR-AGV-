@@ -245,6 +245,10 @@ espera("IA: el prompt enseña a explicar el plan", /OPTIMIZAR LA BODEGA/.test(gI
 gIA.__ia = { texto: "Hola." };
 await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "hola" } });
 espera("IA: sin pregunta de plan no se obliga ninguna herramienta", !(gIA.__iaLlamadas!.at(-1)! as any).prepareStep?.({ stepNumber: 0 })?.toolChoice, "");
+gIA.__ia = { texto: "No tengo información sobre camiones programados para hoy. 🚚" };
+r = await llamar(asistente.POST, "POST", "/asistente", { cuerpo: { pregunta: "¿Hay camiones programados para hoy?" } });
+espera("IA: camiones obliga camiones_programados en el primer paso", (gIA.__iaLlamadas!.at(-1)! as any).prepareStep?.({ stepNumber: 0 })?.toolChoice?.toolName === "camiones_programados", "");
+espera("IA: si responde datos sin consultar, responden las reglas", r.json.data.modo === "reglas" && r.json.data.intencion === "CAMIONES" && !/No tengo información/.test(r.json.data.texto), r.json.data);
 
 // Órdenes propuestas por la IA: se validan y quedan listas, pero no se registran solas
 r = await llamar(existenciasRuta.GET, "GET", "/existencias?sku=CG-ALA");

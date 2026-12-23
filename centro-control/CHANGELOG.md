@@ -2,6 +2,10 @@
 
 Cambios del Centro de Control por versión. Las fechas son las del despliegue en producción.
 
+## 1.14.1 · 2026-12-23 · La IA siempre consulta antes de responder con datos
+- Camiones, caducados, FEFO, reposición, alertas, resumen y plan de optimización: la IA queda obligada a usar la herramienta correspondiente en su primer paso.
+- Si la pregunta pide datos y la IA responde sin consultar ninguna herramienta, se descarta su texto y responde el asistente por reglas (con datos reales). Queda un aviso en los registros.
+
 ## 1.15.0 · 2026-12-23 · Programar camiones
 - Pantalla nueva **Operación › Programar camiones** (`/camiones`): fecha, hora, placa, proveedor y los productos que trae cada camión, con estibas, unidades por estiba, lote y vencimiento (los tres últimos opcionales).
 - Muestra el total frente a las 33 estibas del furgón, las estibas por zona y la descarga y el cierre estimados. Lista los próximos camiones y los de los últimos 7 días; los que aún no llegan se pueden quitar.
