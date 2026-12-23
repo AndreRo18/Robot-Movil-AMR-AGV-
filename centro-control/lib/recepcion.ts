@@ -133,19 +133,37 @@ export const totalMezcla = (m: Record<ZonaRack, number>) => ZONAS_RACK.reduce((s
 
 const CLAVE = "centro-control:recepciones";
 
+/** Al recargar la página la simulación arranca de cero: lo que iba a medias queda interrumpido. */
+export function alRecargar(lista: CamionProgramado[]): CamionProgramado[] {
+  return lista.map((c) => (EN_PROCESO.includes(c.fase)
+    ? { ...c, fase: "INTERRUMPIDO" as const, mensaje: "La página se recargó durante la recepción: reanuda con las estibas que faltan" }
+    : c));
+}
+
+/** Copia local de la programación (respaldo si no hay conexión con el servidor). */
 export function leerProgramacion(): CamionProgramado[] {
   if (typeof window === "undefined") return [];
   try {
-    const lista = JSON.parse(window.localStorage.getItem(CLAVE) ?? "[]") as CamionProgramado[];
-    // Al recargar la página la simulación arranca de cero: lo que iba a medias queda interrumpido
-    return lista.map((c) => (EN_PROCESO.includes(c.fase)
-      ? { ...c, fase: "INTERRUMPIDO" as const, mensaje: "La página se recargó durante la recepción: reanuda con las estibas que faltan" }
-      : c));
+    return alRecargar(JSON.parse(window.localStorage.getItem(CLAVE) ?? "[]") as CamionProgramado[]);
   } catch {
     return [];
   }
 }
 
+/**
+ * Une la programación del servidor con la de este navegador: manda la del
+ * servidor y se agregan los camiones que solo estaban en el navegador (los que
+ * se programaron antes de guardarse en la base de datos). Devuelve también esos
+ * camiones solo locales, para subirlos.
+ */
+export function unirProgramacion(servidor: CamionProgramado[], local: CamionProgramado[]) {
+  const ids = new Set(servidor.map((c) => c.id));
+  const soloLocales = local.filter((c) => !ids.has(c.id));
+  const lista = [...alRecargar(servidor), ...soloLocales].sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`));
+  return { lista, soloLocales };
+}
+
+/** Guarda la copia local en este navegador. La copia oficial va al servidor (PUT /api/v1/camiones). */
 export function guardarProgramacion(lista: CamionProgramado[]) {
   try {
     window.localStorage.setItem(CLAVE, JSON.stringify(lista));

@@ -4,6 +4,8 @@ import { fecha, fechaHora, n, n1, kg, ETIQUETA } from "@/lib/formato";
 import { resumen, ocupacionZonas, sugerenciaDespacho, umbralesVencimiento } from "@/lib/repos/inventario";
 import { listar as listarAlertas } from "@/lib/repos/alertas";
 import { listar as listarMovimientos } from "@/lib/repos/movimientos";
+import { listarCamiones } from "@/lib/repos/camiones";
+import { NOMBRE_FASE, type FaseCamion } from "@/lib/recepcion";
 import type { Existencia, StockProducto } from "@/lib/tipos";
 import { interpretar, type Catalogo, type Interpretacion } from "./interpretar";
 import { planOptimizacion } from "./optimizacion";
@@ -59,6 +61,7 @@ export async function ejecutar(ctx: Contexto, i: Interpretacion): Promise<Respue
     case "STOCK_BAJO": return stockBajo(ctx);
     case "ALERTAS": return alertas(ctx);
     case "MOVIMIENTOS": return movimientos(ctx, i);
+    case "CAMIONES": return camionesProgramados(ctx, i);
     case "DESPACHO": return despacho(ctx, i);
     case "CONTENIDO_UBICACION": return contenidoUbicacion(ctx, i.ubicacion!);
     case "CONTENIDO_ZONA": return contenidoZona(ctx, i);
@@ -746,6 +749,50 @@ function resumirLista(lista: string[], max = 2) {
 
 function nombresZonas(ctx: Contexto, codigos: string[]) {
   return codigos.map((c) => ctx.zonas.find((z) => z.codigo === c)?.nombre ?? c).join(" y ");
+}
+
+/** Camiones de recepción programados (los que se programan en Simulación 3D › Recepción). */
+async function camionesProgramados(ctx: Contexto, i: Interpretacion): Promise<Respuesta> {
+  const hoy = fechaBogota();
+  const manana = sumarDiasISO(hoy, 1);
+  const unDia = i.fecha ?? (i.manana ? manana : i.hoy ? hoy : undefined);
+  const desde = unDia ?? hoy;
+  const hasta = unDia ?? sumarDiasISO(hoy, 7);
+  const lista = await listarCamiones(ctx.empresa.id, desde, hasta);
+  const cuando = unDia === hoy ? "para hoy" : unDia === manana ? "para mañana" : unDia ? `para el ${fecha(unDia)}` : "en los próximos 7 días";
+  const enlace = { texto: "Ver recepción de camiones", href: "/simulacion" };
+  if (!lista.length) {
+    return {
+      intencion: "CAMIONES",
+      texto: `No hay camiones de recepción programados ${cuando}. Se programan en **Simulación 3D › Recepción de camiones**.`,
+      enlace,
+      sugerencias: ["¿Hay espacios libres?", "¿Cómo está la bodega?"],
+    };
+  }
+  const ahora = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const proximo = lista.find((c) => c.fase === "PROGRAMADO" && (c.fecha > hoy || (c.fecha === hoy && c.hora >= ahora))) ?? lista.find((c) => c.fase === "PROGRAMADO");
+  const mezcla = (m: Record<string, number>) => (["CG", "RF", "SC"] as const).filter((z) => m?.[z]).map((z) => `${z} ${m[z]}`).join(", ");
+  const nombreFase = (f: string) => NOMBRE_FASE[f as FaseCamion] ?? f;
+  const detalleProximo = proximo
+    ? ` El próximo llega ${proximo.fecha === hoy ? "hoy" : proximo.fecha === manana ? "mañana" : `el ${fecha(proximo.fecha)}`} a las **${proximo.hora}**: placa **${proximo.placa || "sin placa"}**${proximo.proveedor ? `, de ${proximo.proveedor}` : ""}, con **${plural(proximo.estibas, "estiba", "estibas")}** (${mezcla(proximo.mezcla)}).`
+    : "";
+  return {
+    intencion: "CAMIONES",
+    texto: `Hay ${plural(lista.length, "camión de recepción programado", "camiones de recepción programados")} ${cuando}.${detalleProximo}`,
+    tabla: tabla(
+      ["Fecha", "Hora", "Camión", "Placa", "Proveedor", "Estibas", "Estado"],
+      lista.map((c) => [fecha(c.fecha), c.hora, c.id, c.placa || "—", c.proveedor || "—", `${c.estibas} (${mezcla(c.mezcla) || "—"})`, nombreFase(c.fase)]),
+      [5],
+    ),
+    enlace,
+    sugerencias: ["¿Hay espacios libres en congelados?", "¿Cómo está la bodega?"],
+  };
+}
+
+function sumarDiasISO(iso: string, dias: number) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
 }
 
 function fechaBogota() {
